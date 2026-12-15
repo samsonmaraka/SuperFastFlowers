@@ -34,6 +34,16 @@ export function trackEcommerce(event: GaEvent, params: { items: GaItem[]; value?
     }
   }
 
+  // Tag the Microsoft Clarity session so recordings can be filtered by how far
+  // the shopper got (e.g. "began checkout but never purchased").
+  if (typeof window.clarity === 'function') {
+    try {
+      window.clarity('event', event);
+    } catch {
+      // Never let session recording break the shop.
+    }
+  }
+
   if (typeof window.gtag !== 'function') return;
 
   const value = params.value ?? params.items.reduce((sum, item) => sum + item.price * item.quantity, 0);

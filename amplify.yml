@@ -19,6 +19,7 @@ frontend:
             'BOOTSTRAP_SUPER_ADMIN_EMAILS',
             'NEXT_PUBLIC_SITE_URL',
             'NEXT_PUBLIC_GOOGLE_MAPS_API_KEY',
+            'NEXT_PUBLIC_CLARITY_PROJECT_ID',
             'SES_FROM_EMAIL',
             'PESAPAL_BASE_URL',
             'PESAPAL_CONSUMER_KEY',
