@@ -4,6 +4,7 @@ import { Navbar } from '@/components/navbar';
 import { Footer } from '@/components/footer';
 import { getPublicSiteUrl } from '@/lib/site-url';
 import { AuthSessionProvider } from '@/components/auth-session-provider';
+import { MicrosoftClarity } from '@/components/analytics/microsoft-clarity';
 
 export const metadata: Metadata = {
   metadataBase: new URL(getPublicSiteUrl()),
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main className="min-h-[80vh]">{children}</main>
           <Footer />
         </AuthSessionProvider>
+        <MicrosoftClarity />
       </body>
     </html>
   );
