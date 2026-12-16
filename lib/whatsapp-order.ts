@@ -17,6 +17,12 @@ function field(form: FormData, name: string) {
   return String(form.get(name) || '').trim();
 }
 
+// Opens a WhatsApp chat with the store, with an optional message typed in.
+export function buildWhatsAppChatUrl(text?: string) {
+  const base = `https://wa.me/${STORE_PHONE.replace(/\D/g, '')}`;
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
 // Builds the wa.me link for customers who would rather confirm and pay over
 // WhatsApp than through Pesapal. Everything typed at checkout goes in the message
 // so staff never have to ask for it again.
@@ -60,5 +66,5 @@ export function buildWhatsAppOrderUrl({ orderId, items, subtotal, deliveryFee, f
   ];
 
   const text = lines.filter((line, index) => line !== '' || lines[index - 1] !== '').join('\n').replace(/\n{3,}/g, '\n\n');
-  return `https://wa.me/${STORE_PHONE.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+  return buildWhatsAppChatUrl(text);
 }
