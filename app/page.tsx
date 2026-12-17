@@ -4,6 +4,7 @@ import { categoryPath, getSortedGiftCategories, normalizeCategorySlug } from '@/
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { listProducts } from '@/lib/products-repo';
+import { sortBySearchRelevance } from '@/lib/product-search';
 import { rankProductsForVisitor } from '@/lib/product-stats-repo';
 import { newRankingSeed, parseRankingSeed, RANKING_SEED_COOKIE } from '@/lib/product-ranking';
 import { ProductImpressionTracker } from '@/components/analytics/product-impression-tracker';
@@ -39,10 +40,12 @@ export default async function HomePage({
   const activeCategory = searchParams.category ? normalizeCategorySlug(searchParams.category) : '';
   const q = searchParams.q || '';
   const rankingSeed = parseRankingSeed(cookies().get(RANKING_SEED_COOKIE)?.value) ?? newRankingSeed();
-  const products = await rankProductsForVisitor(
+  const rankedProducts = await rankProductsForVisitor(
     await listProducts({ q: searchParams.q, category: searchParams.category }),
     rankingSeed
   );
+  // For a search, the closest matches lead; engagement ranking breaks ties.
+  const products = q ? sortBySearchRelevance(rankedProducts, q) : rankedProducts;
 
   const websiteJsonLd = {
     '@context': 'https://schema.org',

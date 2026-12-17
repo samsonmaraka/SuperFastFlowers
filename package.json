@@ -17,6 +17,7 @@
     "test:customization": "tsx tests/customization.test.ts",
     "test:flavours": "tsx tests/flavours.test.ts",
     "test:preparation-days": "tsx tests/preparation-days.test.ts",
+    "test:product-search": "tsx tests/product-search.test.ts",
     "test:reference-images": "tsx tests/reference-images.test.ts",
     "test:abandoned-checkout": "tsx tests/abandoned-checkout.test.ts",
     "test:import-lead": "tsx tests/import-lead.test.ts",
