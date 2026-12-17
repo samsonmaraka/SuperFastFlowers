@@ -15,6 +15,7 @@ import { getEnv, isDynamoConfigured } from '@/lib/env';
 import { seedProducts } from '@/data/seed-products';
 import { getVendor } from '@/lib/vendors-repo';
 import { normalizeCategorySlug } from '@/lib/categories';
+import { matchesSearch } from '@/lib/product-search';
 
 const localProductsPath = path.join(process.cwd(), 'data', '.local-products.json');
 
@@ -187,9 +188,7 @@ function filterProducts(products: Product[], category?: string, q?: string, feat
     const categoryValues = getProductCategoryValues(p);
     const categoryMatchValues = categoryMatch === 'assigned' ? getAssignedProductCategoryValues(p) : categoryValues;
     const matchesCategory = requestedCategory ? categoryMatchValues.some((value) => normalizeCategorySlug(value) === requestedCategory) : true;
-    const matchesQ = q
-      ? [p.name, p.description, ...categoryValues].join(' ').toLowerCase().includes(q.toLowerCase())
-      : true;
+    const matchesQ = q ? matchesSearch(p, q) : true;
     const matchesFeatured = featured !== undefined ? p.featured === featured : true;
     const matchesStatus = includeInactive ? true : (p.status ?? 'active') === 'active';
 
