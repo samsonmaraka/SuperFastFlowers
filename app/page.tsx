@@ -7,6 +7,7 @@ import { listProducts } from '@/lib/products-repo';
 import { rankProductsForVisitor } from '@/lib/product-stats-repo';
 import { newRankingSeed, parseRankingSeed, RANKING_SEED_COOKIE } from '@/lib/product-ranking';
 import { ProductImpressionTracker } from '@/components/analytics/product-impression-tracker';
+import { TrackSiteSearch } from '@/components/analytics/track-site-search';
 import { buildSiteUrl } from '@/lib/site-url';
 import { itemListJsonLd, JsonLd, STORE_DESCRIPTION, STORE_NAME, storeJsonLd } from '@/lib/seo';
 
@@ -60,6 +61,7 @@ export default async function HomePage({
     <div className="mx-auto max-w-6xl px-4 py-5">
       <JsonLd data={[storeJsonLd(), websiteJsonLd, itemListJsonLd(products)]} />
       <ProductImpressionTracker seed={rankingSeed} pageKey={`home:${q}:${activeCategory}`} />
+      {q ? <TrackSiteSearch query={q} resultsCount={products.length} category={activeCategory || undefined} /> : null}
 
       <header className="mb-4 max-w-3xl">
         <h1 className="text-2xl font-semibold leading-tight text-ink md:text-3xl">

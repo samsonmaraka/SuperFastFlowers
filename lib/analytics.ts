@@ -61,6 +61,42 @@ export function cartItemToGaItem(item: { productId: string; name: string; price:
   };
 }
 
+// GA4 keeps event parameter values up to 100 characters.
+const GA_PARAM_MAX = 100;
+
+// "Red Roses ", "red  roses" and "RED ROSES" should land on one row of the keyword report.
+export function normalizeSearchTerm(raw: string): string {
+  return raw.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, GA_PARAM_MAX);
+}
+
+// Sends GA4's recommended `search` event. The `search_term` parameter fills GA4's
+// built-in "Search term" dimension, so keywords show up without extra setup.
+// `search` is used instead of `view_search_results` so it never double-counts with
+// GA4's Enhanced Measurement site search, which fires that event on its own.
+export function trackSiteSearch(rawTerm: string, params: { resultsCount: number; category?: string }) {
+  if (typeof window === 'undefined') return;
+
+  const searchTerm = normalizeSearchTerm(rawTerm);
+  if (!searchTerm) return;
+
+  if (typeof window.clarity === 'function') {
+    try {
+      window.clarity('event', params.resultsCount === 0 ? 'search_no_results' : 'search');
+    } catch {
+      // Never let session recording break the shop.
+    }
+  }
+
+  if (typeof window.gtag !== 'function') return;
+
+  window.gtag('event', 'search', {
+    search_term: searchTerm,
+    search_results: params.resultsCount,
+    search_has_results: params.resultsCount > 0 ? 'yes' : 'no',
+    ...(params.category ? { search_category: params.category } : {})
+  });
+}
+
 // Pesapal can send the customer back to the callback page more than once (refresh,
 // back button), so a purchase is remembered per order to avoid double-counting revenue.
 export function trackPurchaseOnce(transactionId: string, params: { items: GaItem[]; value?: number; shipping?: number }) {
