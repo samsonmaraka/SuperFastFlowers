@@ -6,7 +6,7 @@ import { formatUgx } from '@/lib/format';
 import { CartItem, readCart, writeCart } from '@/lib/cart-storage';
 import { getFlavourLabel } from '@/lib/flavours';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon } from '@/lib/addon-message';
-import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getMinimumDeliveryDate } from '@/lib/preparation-days';
+import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getEarliestDeliveryDate, isCupcakeItem } from '@/lib/preparation-days';
 
 const TEMPLATE_PRODUCT_NAME = 'Celebration Bloom Vase';
 
@@ -38,13 +38,19 @@ export function CartClient() {
     () => items.reduce((sum, item) => sum + item.price * item.quantity, 0),
     [items]
   );
-  const maxPreparationDays = useMemo(
-    () => Math.max(0, ...items.filter((item) => !item.isAddon).map((item) => item.preparationDays ?? DEFAULT_PREPARATION_DAYS)),
-    [items]
-  );
   const earliestDeliveryDateLabel = useMemo(
-    () => formatDeliveryDateLabel(getMinimumDeliveryDate(maxPreparationDays)),
-    [maxPreparationDays]
+    () =>
+      formatDeliveryDateLabel(
+        getEarliestDeliveryDate(
+          items
+            .filter((item) => !item.isAddon)
+            .map((item) => ({
+              preparationDays: item.preparationDays ?? DEFAULT_PREPARATION_DAYS,
+              isCupcake: isCupcakeItem(item)
+            }))
+        )
+      ),
+    [items]
   );
 
   const updateQty = (lineId: string, quantity: number) => {

@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { CartItem, readCart } from '@/lib/cart-storage';
 import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
-import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getGmtPlus3DateOnlyAtUtcMidnight, getMaximumDeliveryDate, getMinimumDeliveryDate, isBeforeSameDayDeliveryCutoff, isSameDayEligible } from '@/lib/preparation-days';
+import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getMaximumDeliveryDate, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isSameDayEligible } from '@/lib/preparation-days';
 import { getFlavourLabel } from '@/lib/flavours';
 import { buildWhatsAppOrderUrl } from '@/lib/whatsapp-order';
 import { cartItemToGaItem, trackEcommerce } from '@/lib/analytics';
@@ -66,22 +66,34 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
     [giftItems.length, maxPreparationDays]
   );
   const isBeforeCutoff = useMemo(() => isBeforeSameDayDeliveryCutoff(now), [now]);
-  const minDeliveryDate = useMemo(
+  const deliveryDateItems = useMemo(
     () =>
-      getDateInputValue(
-        isSameDayEligibleCart && isBeforeCutoff
-          ? getGmtPlus3DateOnlyAtUtcMidnight(now)
-          : getMinimumDeliveryDate(maxPreparationDays, now)
-      ),
-    [isSameDayEligibleCart, isBeforeCutoff, maxPreparationDays, now]
+      giftItems.map((item) => ({
+        preparationDays: item.preparationDays ?? DEFAULT_PREPARATION_DAYS,
+        isCupcake: isCupcakeItem(item)
+      })),
+    [giftItems]
+  );
+  const minDeliveryDate = useMemo(
+    () => getDateInputValue(getEarliestDeliveryDate(deliveryDateItems, now)),
+    [deliveryDateItems, now]
   );
   const minDeliveryDateLabel = useMemo(() => formatDeliveryDateLabel(minDeliveryDate), [minDeliveryDate]);
   const maxDeliveryDate = useMemo(() => getDateInputValue(getMaximumDeliveryDate(now)), [now]);
+  // Only shown when the noon rule is what decides the date: every slow item is a cupcake.
+  const hasNextDayCupcakeRule =
+    !isSameDayEligibleCart &&
+    deliveryDateItems.some((item) => item.isCupcake && item.preparationDays > 1) &&
+    deliveryDateItems.every((item) => item.isCupcake || item.preparationDays <= 1);
   const sameDayDeliveryWarning = isSameDayEligibleCart
     ? isBeforeCutoff
       ? 'Order before 9:00 am (GMT+3) to have your items delivered same day.'
       : 'Earliest date is tomorrow, order by 9:00 am (GMT+3) to have this item delivered same day.'
-    : '';
+    : hasNextDayCupcakeRule
+      ? isBeforeNextDayCupcakeCutoff(now)
+        ? 'Order cupcakes before 12:00 noon (GMT+3) to have them delivered tomorrow.'
+        : 'Cupcakes ordered before 12:00 noon (GMT+3) can be delivered the next day.'
+      : '';
 
   const serializedItems = useMemo(
     () =>

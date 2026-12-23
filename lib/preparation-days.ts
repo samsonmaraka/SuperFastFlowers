@@ -39,11 +39,48 @@ export function getGmtPlus3DateOnlyAtUtcMidnight(now = new Date()) {
   return new Date(Date.UTC(gmtPlus3Time.getUTCFullYear(), gmtPlus3Time.getUTCMonth(), gmtPlus3Time.getUTCDate()));
 }
 
+// Counts preparation days from Kampala's date, not the UTC date, so an order placed
+// between midnight and 3:00 am (GMT+3) doesn't gain a day.
 export function getMinimumDeliveryDate(preparationDays: number, now = new Date()) {
-  const min = new Date(now);
+  const min = getGmtPlus3DateOnlyAtUtcMidnight(now);
   min.setUTCDate(min.getUTCDate() + preparationDays);
-  min.setUTCHours(0, 0, 0, 0);
   return min;
+}
+
+// Cupcakes ordered before noon (GMT+3) can go out the next day, whatever their
+// usual preparation time. After noon they fall back to their normal preparation days.
+export const NEXT_DAY_CUPCAKE_CUTOFF_HOUR = 12;
+
+export function isCupcakeItem(item?: { name?: string; tags?: string[] } | null) {
+  if (!item) return false;
+  return /cupcake/i.test(item.name ?? '') || (item.tags ?? []).some((tag) => /cupcake/i.test(tag));
+}
+
+export function isBeforeNextDayCupcakeCutoff(now = new Date()) {
+  const gmtPlus3Time = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  return gmtPlus3Time.getUTCHours() < NEXT_DAY_CUPCAKE_CUTOFF_HOUR;
+}
+
+export type DeliveryDateItem = { preparationDays: number; isCupcake: boolean };
+
+// The one place the earliest delivery date is worked out. The order API, checkout
+// and cart all call it, so the date picker can never offer a date the server rejects.
+export function getEarliestDeliveryDate(items: DeliveryDateItem[], now = new Date()) {
+  // Same-day eligibility reads the item's real preparation days: the noon cupcake
+  // rule only ever brings a date forward to tomorrow, never to today.
+  const requiredPreparationDays = Math.max(0, ...items.map((item) => item.preparationDays));
+  if (isSameDayEligible(items.length, requiredPreparationDays) && isBeforeSameDayDeliveryCutoff(now)) {
+    return getGmtPlus3DateOnlyAtUtcMidnight(now);
+  }
+
+  const beforeCupcakeCutoff = isBeforeNextDayCupcakeCutoff(now);
+  const effectivePreparationDays = Math.max(
+    0,
+    ...items.map((item) =>
+      item.isCupcake && beforeCupcakeCutoff ? Math.min(item.preparationDays, 1) : item.preparationDays
+    )
+  );
+  return getMinimumDeliveryDate(effectivePreparationDays, now);
 }
 
 export function getMaximumDeliveryDate(now = new Date()) {
