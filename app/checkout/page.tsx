@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { CheckoutClient } from '@/components/checkout-client';
 import { DeliveryPinMap } from '@/components/delivery-pin-map';
+import { CartDeliveryMessage } from '@/components/delivery-message';
 import { getDateInputValue, getMaximumDeliveryDate, getMinimumDeliveryDate } from '@/lib/preparation-days';
 
 // Date limits depend on the current day and must not be frozen into a static build.
@@ -40,7 +41,7 @@ export default function CheckoutPage() {
             />
             <label className="block space-y-1">
               <span className="text-sm font-medium text-gray-800">Choose day of delivery</span>
-              <span id="same-day-delivery-warning" className="block" />
+              <CartDeliveryMessage initialNow={today.getTime()} />
               <input
                 name="deliveryDate"
                 type="date"
