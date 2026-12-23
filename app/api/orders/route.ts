@@ -6,7 +6,7 @@ import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
 import { getAddon } from '@/lib/addons-repo';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon, normalizeAddonMessage } from '@/lib/addon-message';
 import { OrderItem, OrderStatus } from '@/lib/types';
-import { getDateOnlyAtUtcMidnight, getGmtPlus3DateOnlyAtUtcMidnight, getMinimumDeliveryDate, getRequiredPreparationDays, isBeforeSameDayDeliveryCutoff, isSameDayEligible } from '@/lib/preparation-days';
+import { formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, getEarliestDeliveryDate, getProductPreparationDays, isCupcakeItem } from '@/lib/preparation-days';
 import { getFlavour, resolveProductFlavours } from '@/lib/flavours';
 import { normalizeCustomizationValues, resolveOrderCustomizations } from '@/lib/customization';
 
@@ -90,18 +90,21 @@ export async function POST(req: NextRequest) {
   const products = await listProducts();
   // Add-ons ride along with the main gift, so they never extend preparation time or break same-day eligibility.
   const giftItems = parsed.data.items.filter((item) => !item.isAddon);
-  const requiredPreparationDays = getRequiredPreparationDays(giftItems, products);
   // Counts boxes, not cart lines: splitting an order across flavours must not move eligibility.
-  const isSameDayEligibleOrder = isSameDayEligible(giftItems.length, requiredPreparationDays);
+  const minimumDeliveryDate = getEarliestDeliveryDate(
+    giftItems.map((item) => {
+      const product = products.find((candidate) => candidate.id === item.productId);
+      return {
+        preparationDays: getProductPreparationDays(product),
+        isCupcake: isCupcakeItem(product ?? { name: item.name })
+      };
+    })
+  );
   const deliveryDate = getDateOnlyAtUtcMidnight(parsed.data.deliveryDate);
-  const minimumDeliveryDate =
-    isSameDayEligibleOrder && isBeforeSameDayDeliveryCutoff()
-      ? getGmtPlus3DateOnlyAtUtcMidnight()
-      : getMinimumDeliveryDate(requiredPreparationDays);
 
   if (!deliveryDate || deliveryDate < minimumDeliveryDate) {
     return NextResponse.json(
-      { error: `Delivery date must be at least ${requiredPreparationDays} day(s) from today for the selected item(s).` },
+      { error: `The earliest delivery date for the selected item(s) is ${formatDeliveryDateLabel(minimumDeliveryDate)}.` },
       { status: 400 }
     );
   }
