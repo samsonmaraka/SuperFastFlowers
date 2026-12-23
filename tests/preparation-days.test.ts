@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getDateInputValue, getEarliestDeliveryDate, getMaximumDeliveryDate, getMinimumDeliveryDate, isCupcakeItem } from '../lib/preparation-days';
+import { getDateInputValue, getDeliveryMessage, getEarliestDeliveryDate, getMaximumDeliveryDate, getMinimumDeliveryDate, isCupcakeItem } from '../lib/preparation-days';
 
 assert.equal(
   getDateInputValue(getMaximumDeliveryDate(new Date('2026-10-02T13:00:00.000Z'))),
@@ -41,5 +41,26 @@ assert.equal(getDateInputValue(getMinimumDeliveryDate(2, new Date('2026-12-22T22
 assert.ok(isCupcakeItem({ name: 'Holy Night Nativity Cupcake Box' }));
 assert.ok(isCupcakeItem({ name: 'Bear themed baby shower cake', tags: ['cupcakes'] }));
 assert.ok(!isCupcakeItem({ name: 'Red Rose Bouquet', tags: ['flowers'] }));
+
+// --- The delivery sentence follows the rule above ---
+const message = (items: Array<{ preparationDays: number; isCupcake: boolean }>, iso: string) =>
+  getDeliveryMessage(items, new Date(iso));
+assert.equal(
+  message([twoDayCupcake], '2026-12-23T07:00:00.000Z'),
+  'Earliest delivery is tomorrow, Thursday 24th December 2026, if you order before 12:00 noon (GMT+3).'
+);
+assert.equal(
+  message([twoDayCupcake], '2026-12-23T09:00:00.000Z'),
+  'Earliest delivery is Friday 25th December 2026. Orders placed before 12:00 noon (GMT+3) can be delivered the next day.'
+);
+assert.equal(
+  message([oneDayCupcake], '2026-12-23T05:00:00.000Z'),
+  'Earliest delivery is today, Wednesday 23rd December 2026, if you order before 9:00 am (GMT+3). Same-day delivery is not guaranteed.'
+);
+assert.equal(message([oneDayCupcake], '2026-12-23T07:00:00.000Z'), 'Earliest delivery is tomorrow, Thursday 24th December 2026.');
+assert.equal(message([twoDayFlowers], '2026-12-23T07:00:00.000Z'), 'Earliest delivery is Friday 25th December 2026.');
+assert.equal(message([twoDayCupcake, twoDayFlowers], '2026-12-23T07:00:00.000Z'), 'Earliest delivery is Friday 25th December 2026.');
+assert.equal(message([twoDayCupcake], '2026-12-22T22:00:00.000Z'), 'Earliest delivery is tomorrow, Thursday 24th December 2026, if you order before 12:00 noon (GMT+3).');
+assert.equal(message([], '2026-12-23T07:00:00.000Z'), '');
 
 console.log('preparation-days tests passed');

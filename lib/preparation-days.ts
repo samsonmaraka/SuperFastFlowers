@@ -29,9 +29,11 @@ export function getDateOnlyAtUtcMidnight(value: string) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+export const SAME_DAY_CUTOFF_HOUR = 9;
+
 export function isBeforeSameDayDeliveryCutoff(now = new Date()) {
   const gmtPlus3Time = new Date(now.getTime() + 3 * 60 * 60 * 1000);
-  return gmtPlus3Time.getUTCHours() < 9;
+  return gmtPlus3Time.getUTCHours() < SAME_DAY_CUTOFF_HOUR;
 }
 
 export function getGmtPlus3DateOnlyAtUtcMidnight(now = new Date()) {
@@ -40,7 +42,7 @@ export function getGmtPlus3DateOnlyAtUtcMidnight(now = new Date()) {
 }
 
 // Counts preparation days from Kampala's date, not the UTC date, so an order placed
-// between midnight and 3:00 am (GMT+3) doesn't gain a day.
+// between midnight and 3:00 am (GMT+3) doesn't lose a day of preparation.
 export function getMinimumDeliveryDate(preparationDays: number, now = new Date()) {
   const min = getGmtPlus3DateOnlyAtUtcMidnight(now);
   min.setUTCDate(min.getUTCDate() + preparationDays);
@@ -118,4 +120,39 @@ export function formatDeliveryDateLabel(date: Date | string) {
   const year = parsedDate.getUTCFullYear();
 
   return `${weekday} ${day}${getOrdinalSuffix(day)} ${month} ${year}`;
+}
+
+function formatCutoffHour(hour: number) {
+  return hour === 12 ? '12:00 noon' : `${hour % 12 || 12}:00 ${hour < 12 ? 'am' : 'pm'}`;
+}
+
+// The delivery sentence customers read, on the product page and at checkout. Dates and
+// cutoffs are read off getEarliestDeliveryDate itself rather than restated here, so the
+// wording follows the delivery rule whenever that rule changes.
+export function getDeliveryMessage(items: DeliveryDateItem[], now = new Date()) {
+  if (items.length === 0) return '';
+
+  const today = getGmtPlus3DateOnlyAtUtcMidnight(now);
+  // Today's date sits at UTC midnight, so Kampala's clock hour is three hours behind it.
+  const atKampalaHour = (hour: number) => new Date(today.getTime() + (hour - 3) * 60 * 60 * 1000);
+  const earliest = getEarliestDeliveryDate(items, now);
+  const daysAway = Math.round((earliest.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+  const label = formatDeliveryDateLabel(earliest);
+  const day = daysAway === 0 ? `today, ${label}` : daysAway === 1 ? `tomorrow, ${label}` : label;
+
+  // The next cutoff today that would push the date back, if there is one.
+  const deadline = [SAME_DAY_CUTOFF_HOUR, NEXT_DAY_CUPCAKE_CUTOFF_HOUR].find(
+    (hour) => atKampalaHour(hour) > now && getEarliestDeliveryDate(items, atKampalaHour(hour)) > earliest
+  );
+  if (deadline !== undefined) {
+    const message = `Earliest delivery is ${day}, if you order before ${formatCutoffHour(deadline)} (GMT+3).`;
+    return daysAway === 0 ? `${message} Same-day delivery is not guaranteed.` : message;
+  }
+
+  // Past the noon cutoff: say what ordering earlier in the day would have allowed.
+  const justBeforeNoon = new Date(atKampalaHour(NEXT_DAY_CUPCAKE_CUTOFF_HOUR).getTime() - 1);
+  const missedNextDay = daysAway > 1 && getEarliestDeliveryDate(items, justBeforeNoon) < earliest;
+  return missedNextDay
+    ? `Earliest delivery is ${day}. Orders placed before ${formatCutoffHour(NEXT_DAY_CUPCAKE_CUTOFF_HOUR)} (GMT+3) can be delivered the next day.`
+    : `Earliest delivery is ${day}.`;
 }

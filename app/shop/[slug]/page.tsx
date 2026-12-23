@@ -15,7 +15,8 @@ import { ProductImage } from '@/components/product-image';
 import { TrackViewItem } from '@/components/analytics/track-view-item';
 import { JsonLd, productBreadcrumbJsonLd, productJsonLd, productUrl, STORE_DELIVERY_AREAS } from '@/lib/seo';
 import type { Product } from '@/lib/types';
-import { DEFAULT_PREPARATION_DAYS, isCupcakeItem } from '@/lib/preparation-days';
+import { DeliveryMessage } from '@/components/delivery-message';
+import { getProductPreparationDays, isCupcakeItem } from '@/lib/preparation-days';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -129,17 +130,12 @@ export default async function ProductPage({ params }: { params: { slug: string }
             <h2 className="text-lg font-semibold text-ink">Delivery information</h2>
             <ul className="mt-3 space-y-2 text-sm text-gray-700">
               <li>We deliver across the {STORE_DELIVERY_AREAS.join(' and ')} areas in Uganda.</li>
-              {product.preparationDays && product.preparationDays > 0 ? (
-                <li>
-                  This item needs {product.preparationDays} day{product.preparationDays > 1 ? 's' : ''} of preparation before
-                  it can be delivered.
-                </li>
-              ) : (
-                <li>Order before 9:00 am (GMT+3) to have this gift delivered the same day.</li>
-              )}
-              {isCupcakeItem(product) && (product.preparationDays ?? DEFAULT_PREPARATION_DAYS) > 1 ? (
-                <li>Order before 12:00 noon (GMT+3) to have these cupcakes delivered the next day.</li>
-              ) : null}
+              <li>
+                <DeliveryMessage
+                  items={[{ preparationDays: getProductPreparationDays(product), isCupcake: isCupcakeItem(product) }]}
+                  initialNow={Date.now()}
+                />
+              </li>
               <li>Pick your preferred delivery date at checkout and add a note for the recipient.</li>
             </ul>
           </section>

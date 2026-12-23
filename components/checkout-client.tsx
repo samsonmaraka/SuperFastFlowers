@@ -3,11 +3,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { FormEvent, ReactElement, ReactNode, cloneElement, isValidElement, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { CartItem, readCart } from '@/lib/cart-storage';
 import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
-import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getMaximumDeliveryDate, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isSameDayEligible } from '@/lib/preparation-days';
+import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getMaximumDeliveryDate, isCupcakeItem } from '@/lib/preparation-days';
 import { getFlavourLabel } from '@/lib/flavours';
 import { buildWhatsAppOrderUrl } from '@/lib/whatsapp-order';
 import { cartItemToGaItem, trackEcommerce } from '@/lib/analytics';
@@ -22,7 +21,6 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitMode, setSubmitMode] = useState<'pesapal' | 'test' | 'whatsapp' | null>(null);
   const [checkoutError, setCheckoutError] = useState('');
-  const [sameDayWarningTarget, setSameDayWarningTarget] = useState<HTMLElement | null>(null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -38,8 +36,6 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setSameDayWarningTarget(document.getElementById('same-day-delivery-warning'));
-
     const timer = window.setInterval(() => setNow(new Date()), 60 * 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -55,17 +51,8 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.price * item.quantity, 0), [items]);
   const deliveryFee = useMemo(() => calculateVendorDeliveryFee(items), [items]);
   const totalWithDelivery = useMemo(() => subtotal + deliveryFee, [subtotal, deliveryFee]);
-  // Add-ons ride along with the main gift, so they don't affect preparation time or same-day eligibility.
+  // Add-ons ride along with the main gift, so they don't affect the delivery date.
   const giftItems = useMemo(() => items.filter((item) => !item.isAddon), [items]);
-  const maxPreparationDays = useMemo(
-    () => Math.max(0, ...giftItems.map((item) => item.preparationDays ?? DEFAULT_PREPARATION_DAYS)),
-    [giftItems]
-  );
-  const isSameDayEligibleCart = useMemo(
-    () => isSameDayEligible(giftItems.length, maxPreparationDays),
-    [giftItems.length, maxPreparationDays]
-  );
-  const isBeforeCutoff = useMemo(() => isBeforeSameDayDeliveryCutoff(now), [now]);
   const deliveryDateItems = useMemo(
     () =>
       giftItems.map((item) => ({
@@ -80,20 +67,6 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   );
   const minDeliveryDateLabel = useMemo(() => formatDeliveryDateLabel(minDeliveryDate), [minDeliveryDate]);
   const maxDeliveryDate = useMemo(() => getDateInputValue(getMaximumDeliveryDate(now)), [now]);
-  // Only shown when the noon rule is what decides the date: every slow item is a cupcake.
-  const hasNextDayCupcakeRule =
-    !isSameDayEligibleCart &&
-    deliveryDateItems.some((item) => item.isCupcake && item.preparationDays > 1) &&
-    deliveryDateItems.every((item) => item.isCupcake || item.preparationDays <= 1);
-  const sameDayDeliveryWarning = isSameDayEligibleCart
-    ? isBeforeCutoff
-      ? 'Order before 9:00 am (GMT+3) to have your items delivered same day.'
-      : 'Earliest date is tomorrow, order by 9:00 am (GMT+3) to have this item delivered same day.'
-    : hasNextDayCupcakeRule
-      ? isBeforeNextDayCupcakeCutoff(now)
-        ? 'Order cupcakes before 12:00 noon (GMT+3) to have them delivered tomorrow.'
-        : 'Cupcakes ordered before 12:00 noon (GMT+3) can be delivered the next day.'
-      : '';
 
   const serializedItems = useMemo(
     () =>
@@ -195,16 +168,6 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
       setSubmitMode(null);
     }
   }
-
-  const sameDayDeliveryWarningElement =
-    sameDayDeliveryWarning && sameDayWarningTarget
-      ? createPortal(
-          <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">
-            {sameDayDeliveryWarning}
-          </p>,
-          sameDayWarningTarget
-        )
-      : null;
 
   const enhancedChildren = isValidElement(children)
     ? cloneElement(children as ReactElement, { onSubmit: handleSubmit },
@@ -329,7 +292,6 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
           </div>
         </div>
       </section>
-      {sameDayDeliveryWarningElement}
       {enhancedChildren}
     </>
   );
