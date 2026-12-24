@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { CheckoutClient } from '@/components/checkout-client';
+import { DeliveryDatePicker } from '@/components/delivery-date-picker';
 import { DeliveryPinMap } from '@/components/delivery-pin-map';
 import { getDateInputValue, getMaximumDeliveryDate, getMinimumDeliveryDate, getNextDeliverableDate } from '@/lib/preparation-days';
 
@@ -38,19 +39,12 @@ export default function CheckoutPage() {
               placeholder="Phone number of recipient"
               className="w-full rounded border p-2"
             />
-            <label className="block space-y-1">
+            <div className="block space-y-1">
               <span className="text-sm font-medium text-gray-800">Choose day of delivery</span>
               <span id="same-day-delivery-warning" className="block" />
-              <input
-                name="deliveryDate"
-                type="date"
-                required
-                min={minDeliveryDate}
-                max={maxDeliveryDate}
-                className="w-full rounded border p-2"
-              />
-              <span className="text-xs text-gray-600">Delivery date must be within 14 days. We do not deliver on 25th and 26th December. Items that need more preparation automatically move the earliest available date.</span>
-            </label>
+              <DeliveryDatePicker initialMin={minDeliveryDate} initialMax={maxDeliveryDate} />
+              <span className="text-xs text-gray-600">Delivery date must be within 14 days. Items that need more preparation automatically move the earliest available date.</span>
+            </div>
             <p className="text-center text-lg font-bold text-ink">
               We only deliver to Kampala Region and Entebbe area for now
             </p>
