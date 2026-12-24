@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { CheckoutClient } from '@/components/checkout-client';
 import { DeliveryPinMap } from '@/components/delivery-pin-map';
-import { getDateInputValue, getMaximumDeliveryDate, getMinimumDeliveryDate } from '@/lib/preparation-days';
+import { getDateInputValue, getMaximumDeliveryDate, getMinimumDeliveryDate, getNextDeliverableDate } from '@/lib/preparation-days';
 
 // Date limits depend on the current day and must not be frozen into a static build.
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,7 @@ export const metadata = {
 };
 export default function CheckoutPage() {
   const today = new Date();
-  const minDeliveryDate = getDateInputValue(getMinimumDeliveryDate(0, today));
+  const minDeliveryDate = getDateInputValue(getNextDeliverableDate(getMinimumDeliveryDate(0, today)));
   const maxDeliveryDate = getDateInputValue(getMaximumDeliveryDate(today));
 
   return (
@@ -49,7 +49,7 @@ export default function CheckoutPage() {
                 max={maxDeliveryDate}
                 className="w-full rounded border p-2"
               />
-              <span className="text-xs text-gray-600">Delivery date must be within 14 days. Items that need more preparation automatically move the earliest available date.</span>
+              <span className="text-xs text-gray-600">Delivery date must be within 14 days. We do not deliver on 25th and 26th December. Items that need more preparation automatically move the earliest available date.</span>
             </label>
             <p className="text-center text-lg font-bold text-ink">
               We only deliver to Kampala Region and Entebbe area for now

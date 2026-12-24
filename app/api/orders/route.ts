@@ -6,7 +6,7 @@ import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
 import { getAddon } from '@/lib/addons-repo';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon, normalizeAddonMessage } from '@/lib/addon-message';
 import { OrderItem, OrderStatus } from '@/lib/types';
-import { formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, getEarliestDeliveryDate, getProductPreparationDays, isCupcakeItem } from '@/lib/preparation-days';
+import { NO_DELIVERY_DAYS_MESSAGE, formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, getEarliestDeliveryDate, getProductPreparationDays, isCupcakeItem, isNoDeliveryDate } from '@/lib/preparation-days';
 import { getFlavour, resolveProductFlavours } from '@/lib/flavours';
 import { normalizeCustomizationValues, resolveOrderCustomizations } from '@/lib/customization';
 
@@ -107,6 +107,10 @@ export async function POST(req: NextRequest) {
       { error: `The earliest delivery date for the selected item(s) is ${formatDeliveryDateLabel(minimumDeliveryDate)}.` },
       { status: 400 }
     );
+  }
+
+  if (isNoDeliveryDate(deliveryDate)) {
+    return NextResponse.json({ error: NO_DELIVERY_DAYS_MESSAGE }, { status: 400 });
   }
 
   const orderItems: OrderItem[] = [];
