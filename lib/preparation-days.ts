@@ -61,11 +61,33 @@ export function isBeforeNextDayCupcakeCutoff(now = new Date()) {
   return gmtPlus3Time.getUTCHours() < NEXT_DAY_CUPCAKE_CUTOFF_HOUR;
 }
 
+// Days we never deliver, every year, as MM-DD: Christmas Day and Boxing Day.
+export const NO_DELIVERY_DAYS = ['12-25', '12-26'];
+export const NO_DELIVERY_DAYS_MESSAGE = 'We do not deliver on 25th and 26th December. Please choose another date.';
+
+export function isNoDeliveryDate(date: Date | string) {
+  const parsedDate = typeof date === 'string' ? getDateOnlyAtUtcMidnight(date) : date;
+  if (!parsedDate) return false;
+  return NO_DELIVERY_DAYS.includes(getDateInputValue(parsedDate).slice(5));
+}
+
+// Moves a date forward past any no-delivery days.
+export function getNextDeliverableDate(date: Date) {
+  const next = new Date(date.getTime());
+  while (isNoDeliveryDate(next)) next.setUTCDate(next.getUTCDate() + 1);
+  return next;
+}
+
 export type DeliveryDateItem = { preparationDays: number; isCupcake: boolean };
 
 // The one place the earliest delivery date is worked out. The order API, checkout
 // and cart all call it, so the date picker can never offer a date the server rejects.
 export function getEarliestDeliveryDate(items: DeliveryDateItem[], now = new Date()) {
+  return getNextDeliverableDate(getEarliestPreparedDate(items, now));
+}
+
+// The earliest date the items could be ready, before no-delivery days are skipped.
+export function getEarliestPreparedDate(items: DeliveryDateItem[], now = new Date()) {
   // Same-day eligibility reads the item's real preparation days: the noon cupcake
   // rule only ever brings a date forward to tomorrow, never to today.
   const requiredPreparationDays = Math.max(0, ...items.map((item) => item.preparationDays));

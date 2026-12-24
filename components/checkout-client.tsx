@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { CartItem, readCart } from '@/lib/cart-storage';
 import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
-import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getMaximumDeliveryDate, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isSameDayEligible } from '@/lib/preparation-days';
+import { DEFAULT_PREPARATION_DAYS, NO_DELIVERY_DAYS_MESSAGE, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getEarliestPreparedDate, getMaximumDeliveryDate, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isNoDeliveryDate, isSameDayEligible } from '@/lib/preparation-days';
 import { getFlavourLabel } from '@/lib/flavours';
 import { buildWhatsAppOrderUrl } from '@/lib/whatsapp-order';
 import { cartItemToGaItem, trackEcommerce } from '@/lib/analytics';
@@ -85,7 +85,15 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
     !isSameDayEligibleCart &&
     deliveryDateItems.some((item) => item.isCupcake && item.preparationDays > 1) &&
     deliveryDateItems.every((item) => item.isCupcake || item.preparationDays <= 1);
-  const sameDayDeliveryWarning = isSameDayEligibleCart
+  // True when 25th/26th December pushed the earliest date back, so the same-day and
+  // next-day promises below would be wrong.
+  const isHolidayDelayed = useMemo(
+    () => minDeliveryDate !== getDateInputValue(getEarliestPreparedDate(deliveryDateItems, now)),
+    [deliveryDateItems, minDeliveryDate, now]
+  );
+  const sameDayDeliveryWarning = isHolidayDelayed
+    ? `We do not deliver on 25th and 26th December. The earliest delivery for these items is ${minDeliveryDateLabel}.`
+    : isSameDayEligibleCart
     ? isBeforeCutoff
       ? 'Order before 9:00 am (GMT+3) to have your items delivered same day.'
       : 'Earliest date is tomorrow, order by 9:00 am (GMT+3) to have this item delivered same day.'
@@ -123,6 +131,25 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
     ) {
       deliveryDateInput.value = '';
     }
+
+    // A date input can't grey out single days, so a no-delivery date is cleared
+    // when picked and the browser shows why.
+    const rejectNoDeliveryDate = () => {
+      if (deliveryDateInput.value && isNoDeliveryDate(deliveryDateInput.value)) {
+        deliveryDateInput.value = '';
+        deliveryDateInput.setCustomValidity(NO_DELIVERY_DAYS_MESSAGE);
+        deliveryDateInput.reportValidity();
+      } else {
+        deliveryDateInput.setCustomValidity('');
+      }
+    };
+    rejectNoDeliveryDate();
+    deliveryDateInput.addEventListener('change', rejectNoDeliveryDate);
+    deliveryDateInput.addEventListener('input', rejectNoDeliveryDate);
+    return () => {
+      deliveryDateInput.removeEventListener('change', rejectNoDeliveryDate);
+      deliveryDateInput.removeEventListener('input', rejectNoDeliveryDate);
+    };
   }, [maxDeliveryDate, minDeliveryDate]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
