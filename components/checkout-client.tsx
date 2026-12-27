@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { FormEvent, ReactElement, ReactNode, cloneElement, isValidElement, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CartItem, readCart } from '@/lib/cart-storage';
-import { DELIVERY_PIN_EVENT, DeliveryPin, calculateOrderDeliveryFee } from '@/lib/delivery-fee';
+import { DELIVERY_PIN_EVENT, DELIVERY_PIN_REQUIRED_MESSAGE, DELIVERY_PIN_SECTION_ID, DeliveryPin, calculateOrderDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
 import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getEarliestPreparedDate, getMaximumDeliveryDate, hasBalloonItem, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isSameDayEligible } from '@/lib/preparation-days';
 import { getFlavourLabel } from '@/lib/flavours';
@@ -24,6 +24,8 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   const [checkoutError, setCheckoutError] = useState('');
   const [sameDayWarningTarget, setSameDayWarningTarget] = useState<HTMLElement | null>(null);
   const [deliveryPin, setDeliveryPin] = useState<DeliveryPin | null>(null);
+  const [isPinMissing, setIsPinMissing] = useState(false);
+  const [pinErrorTarget, setPinErrorTarget] = useState<HTMLElement | null>(null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -39,7 +41,11 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const syncPin = (event: Event) => setDeliveryPin((event as CustomEvent<DeliveryPin | null>).detail);
+    const syncPin = (event: Event) => {
+      const pin = (event as CustomEvent<DeliveryPin | null>).detail;
+      setDeliveryPin(pin);
+      if (pin) setIsPinMissing(false);
+    };
     window.addEventListener(DELIVERY_PIN_EVENT, syncPin);
     return () => window.removeEventListener(DELIVERY_PIN_EVENT, syncPin);
   }, []);
@@ -144,6 +150,15 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
     const requestedMode = submitter?.value === 'test' ? 'test' : submitter?.value === 'whatsapp' ? 'whatsapp' : 'pesapal';
 
     setCheckoutError('');
+    // WhatsApp stays open without a pin, so a broken map never blocks an order.
+    if (!deliveryPin && requestedMode !== 'whatsapp') {
+      const pinSection = document.getElementById(DELIVERY_PIN_SECTION_ID);
+      setPinErrorTarget(pinSection);
+      setIsPinMissing(true);
+      pinSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    setIsPinMissing(false);
     setIsSubmitting(true);
     setSubmitMode(requestedMode);
 
@@ -216,6 +231,14 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
             {sameDayDeliveryWarning}
           </p>,
           sameDayWarningTarget
+        )
+      : null;
+
+  const pinErrorElement =
+    isPinMissing && pinErrorTarget
+      ? createPortal(
+          <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{DELIVERY_PIN_REQUIRED_MESSAGE}</p>,
+          pinErrorTarget
         )
       : null;
 
@@ -346,6 +369,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
         </div>
       </section>
       {sameDayDeliveryWarningElement}
+      {pinErrorElement}
       {enhancedChildren}
     </>
   );

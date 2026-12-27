@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DELIVERY_PIN_EVENT } from '@/lib/delivery-fee';
+import { DELIVERY_PIN_EVENT, DELIVERY_PIN_SECTION_ID } from '@/lib/delivery-fee';
 
 type SelectedCoords = { lat: number; lng: number };
 
@@ -108,7 +108,7 @@ export function DeliveryPinMap() {
 
   const helperText = useMemo(() => {
     if (mapUnavailable) {
-      return 'Google Maps API key is not configured, so delivery pin selection is currently unavailable.';
+      return 'The map is currently unavailable. Please use the WhatsApp button below to place your order.';
     }
 
     return 'Search for a landmark or address, select a result to drop a pin, then drag the pin or click the exact delivery spot to adjust it.';
@@ -241,9 +241,9 @@ export function DeliveryPinMap() {
   }, [apiKey]);
 
   return (
-    <div className="space-y-2 rounded-xl border border-blush bg-pink-50/40 p-3 shadow-sm">
+    <div id={DELIVERY_PIN_SECTION_ID} className="scroll-mt-24 space-y-2 rounded-xl border border-blush bg-pink-50/40 p-3 shadow-sm">
       <div>
-        <span className="text-sm font-medium text-gray-800">Delivery pin on map</span>
+        <span className="text-sm font-medium text-gray-800">Delivery pin on map (required to pay online)</span>
         <p className="mt-1 text-sm text-gray-700">{helperText}</p>
       </div>
       {!mapUnavailable ? (

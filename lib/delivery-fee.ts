@@ -9,6 +9,9 @@ export const DELIVERY_FEE_ROUNDING_INCREMENT = 500;
 
 // Sent by the checkout map whenever the pin moves; detail is the pin, or null.
 export const DELIVERY_PIN_EVENT = 'giftora-delivery-pin-updated';
+export const DELIVERY_PIN_SECTION_ID = 'delivery-pin-section';
+export const DELIVERY_PIN_REQUIRED_MESSAGE =
+  'Please drop a pin on the map to show us where to deliver before you pay. If the map is not working, you can order on WhatsApp instead.';
 
 // Delivery is charged per distinct vendor fulfilling the order. Add-ons ride along
 // with the main gift and never carry their own vendor, so they are ignored here.
