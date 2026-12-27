@@ -20,7 +20,7 @@ type CheckoutResponse = {
 export function CheckoutClient({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitMode, setSubmitMode] = useState<'pesapal' | 'test' | 'whatsapp' | null>(null);
+  const [submitMode, setSubmitMode] = useState<'pesapal' | 'whatsapp' | null>(null);
   const [checkoutError, setCheckoutError] = useState('');
   const [sameDayWarningTarget, setSameDayWarningTarget] = useState<HTMLElement | null>(null);
   const [deliveryPin, setDeliveryPin] = useState<DeliveryPin | null>(null);
@@ -147,7 +147,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-    const requestedMode = submitter?.value === 'test' ? 'test' : submitter?.value === 'whatsapp' ? 'whatsapp' : 'pesapal';
+    const requestedMode = submitter?.value === 'whatsapp' ? 'whatsapp' : 'pesapal';
 
     setCheckoutError('');
     // WhatsApp stays open without a pin, so a broken map never blocks an order.
@@ -199,8 +199,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
         throw new Error(orderJson.error ? 'Please check your checkout details and try again.' : 'Order creation failed. Please try again.');
       }
 
-      const paymentEndpoint = requestedMode === 'test' ? '/api/pesapal/test-success' : '/api/pesapal/checkout';
-      const checkoutResponse = await fetch(paymentEndpoint, {
+      const checkoutResponse = await fetch('/api/pesapal/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId: orderJson.order.id })
@@ -290,17 +289,6 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
               </button>
               <span className="text-xs text-gray-600">Sends your order details to us on WhatsApp to confirm and pay.</span>
             </div>
-            {/* Test successful payment button disabled for production checkout.
-            <button
-              type="submit"
-              name="paymentMode"
-              value="test"
-              disabled={isSubmitting}
-              className="rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitMode === 'test' ? 'Registering test payment…' : 'Test successful payment'}
-            </button>
-            */}
           </div>
         </>
       )
