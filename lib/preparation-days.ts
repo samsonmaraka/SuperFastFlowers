@@ -71,10 +71,24 @@ export function isNoDeliveryDate(date: Date | string) {
   return NO_DELIVERY_DAYS.includes(getDateInputValue(parsedDate).slice(5));
 }
 
-// Moves a date forward past any no-delivery days.
-export function getNextDeliverableDate(date: Date) {
+// Balloons are never delivered on a Sunday. Matched on name alone, for gifts and
+// add-ons alike, because the name is all the cart stores: the checkout calendar and
+// the order API must reach the same answer.
+export const BALLOON_SUNDAY_MESSAGE = 'We do not deliver balloons on Sundays. Please choose another day, or remove the balloons from your cart.';
+
+export function hasBalloonItem(items: Array<{ name?: string }>) {
+  return items.some((item) => /balloon/i.test(item.name ?? ''));
+}
+
+export function isSunday(date: Date | string) {
+  const parsedDate = typeof date === 'string' ? getDateOnlyAtUtcMidnight(date) : date;
+  return parsedDate?.getUTCDay() === 0;
+}
+
+// Moves a date forward past any no-delivery days, and past Sundays for balloon orders.
+export function getNextDeliverableDate(date: Date, hasBalloons = false) {
   const next = new Date(date.getTime());
-  while (isNoDeliveryDate(next)) next.setUTCDate(next.getUTCDate() + 1);
+  while (isNoDeliveryDate(next) || (hasBalloons && isSunday(next))) next.setUTCDate(next.getUTCDate() + 1);
   return next;
 }
 
@@ -82,8 +96,8 @@ export type DeliveryDateItem = { preparationDays: number; isCupcake: boolean };
 
 // The one place the earliest delivery date is worked out. The order API, checkout
 // and cart all call it, so the date picker can never offer a date the server rejects.
-export function getEarliestDeliveryDate(items: DeliveryDateItem[], now = new Date()) {
-  return getNextDeliverableDate(getEarliestPreparedDate(items, now));
+export function getEarliestDeliveryDate(items: DeliveryDateItem[], now = new Date(), hasBalloons = false) {
+  return getNextDeliverableDate(getEarliestPreparedDate(items, now), hasBalloons);
 }
 
 // The earliest date the items could be ready, before no-delivery days are skipped.

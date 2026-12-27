@@ -133,7 +133,8 @@ export async function sendOrderSuccessEmail(order: OrderRequest) {
   const lines = await buildOrderLines(order, products);
   const computedTotal = typeof order.totalAmount === 'number' ? order.totalAmount : lines.reduce((sum, line) => sum + (line.lineTotal || 0), 0);
   const hasPriceData = lines.some((line) => line.lineTotal !== undefined) || typeof order.totalAmount === 'number';
-  // Delivery fees are now factored into product prices, so do not calculate or display a separate delivery charge.
+  // Uses the fee saved with the order, so the email always matches what was charged.
+  const deliveryFeeText = order.deliveryFee ? `UGX ${formatUgx(order.deliveryFee)}` : '';
   const totalWithDelivery = typeof order.totalWithDelivery === 'number' ? order.totalWithDelivery : hasPriceData ? computedTotal : undefined;
 
   const orderedItemsText = lines
@@ -149,9 +150,9 @@ export async function sendOrderSuccessEmail(order: OrderRequest) {
     const footerHtml = footerText ? `<p>${escapeHtml(footerText)}</p>` : '';
 
     return {
-      textBody: `Order received successfully\n\n${introText}\nOrder reference: ${order.id}\n\nOrdered items:\n${orderedItemsText}\n\nSubtotal: ${hasPriceData ? `UGX ${formatUgx(computedTotal)}` : 'N/A'}
+      textBody: `Order received successfully\n\n${introText}\nOrder reference: ${order.id}\n\nOrdered items:\n${orderedItemsText}\n\nSubtotal: ${hasPriceData ? `UGX ${formatUgx(computedTotal)}` : 'N/A'}${deliveryFeeText ? `\nDelivery fee: ${deliveryFeeText}` : ''}
 Total: ${totalWithDeliveryText}\n\nDelivery/contact details:\nRecipient name: ${order.recipientName}\nRecipient phone: ${order.recipientPhone}\nDelivery date: ${order.deliveryDate}\nRegion: ${order.region}\nPin URL: ${order.deliveryPinUrl || 'Not provided'}\nCoordinates: ${order.deliveryLatitude ?? 'N/A'}, ${order.deliveryLongitude ?? 'N/A'}\nCustomer email: ${order.email}\nNote: ${order.note || 'N/A'}\n\nVisit ${siteUrl}${footerTextBlock}`,
-      htmlBody: `<div style="font-family:Arial,sans-serif;color:#231f20;"><h2>Order received successfully</h2>${introHtml}<p><strong>Order reference:</strong> ${escapeHtml(order.id)}</p><h3>Ordered items</h3>${orderedItemsHtml}<p><strong>Subtotal:</strong> ${hasPriceData ? `UGX ${formatUgx(computedTotal)}` : 'N/A'}</p><p><strong>Total:</strong> ${totalWithDeliveryText}</p><h3>Delivery/contact details</h3><ul><li><strong>Recipient name:</strong> ${escapeHtml(order.recipientName)}</li><li><strong>Recipient phone:</strong> ${escapeHtml(order.recipientPhone)}</li><li><strong>Delivery date:</strong> ${escapeHtml(order.deliveryDate)}</li><li><strong>Region:</strong> ${escapeHtml(order.region)}</li><li><strong>Pin URL:</strong> ${pinUrlHtml}</li><li><strong>Coordinates:</strong> ${order.deliveryLatitude ?? 'N/A'}, ${order.deliveryLongitude ?? 'N/A'}</li><li><strong>Customer email:</strong> ${escapeHtml(order.email)}</li><li><strong>Note:</strong> ${escapeHtml(order.note || 'N/A')}</li></ul><p><a href="${escapeHtml(siteUrl)}">Return to SuperFastFlowers</a></p>${footerHtml}</div>`
+      htmlBody: `<div style="font-family:Arial,sans-serif;color:#231f20;"><h2>Order received successfully</h2>${introHtml}<p><strong>Order reference:</strong> ${escapeHtml(order.id)}</p><h3>Ordered items</h3>${orderedItemsHtml}<p><strong>Subtotal:</strong> ${hasPriceData ? `UGX ${formatUgx(computedTotal)}` : 'N/A'}</p>${deliveryFeeText ? `<p><strong>Delivery fee:</strong> ${deliveryFeeText}</p>` : ''}<p><strong>Total:</strong> ${totalWithDeliveryText}</p><h3>Delivery/contact details</h3><ul><li><strong>Recipient name:</strong> ${escapeHtml(order.recipientName)}</li><li><strong>Recipient phone:</strong> ${escapeHtml(order.recipientPhone)}</li><li><strong>Delivery date:</strong> ${escapeHtml(order.deliveryDate)}</li><li><strong>Region:</strong> ${escapeHtml(order.region)}</li><li><strong>Pin URL:</strong> ${pinUrlHtml}</li><li><strong>Coordinates:</strong> ${order.deliveryLatitude ?? 'N/A'}, ${order.deliveryLongitude ?? 'N/A'}</li><li><strong>Customer email:</strong> ${escapeHtml(order.email)}</li><li><strong>Note:</strong> ${escapeHtml(order.note || 'N/A')}</li></ul><p><a href="${escapeHtml(siteUrl)}">Return to SuperFastFlowers</a></p>${footerHtml}</div>`
     };
   };
 
@@ -246,6 +247,12 @@ export async function sendAbandonedCheckoutEmail(args: {
   const details: Array<[string, string]> = [
     ['What happened', reasonLabel],
     ['Order reference', order.id],
+    ...(order.deliveryFee
+      ? ([
+          ['Subtotal', `UGX ${formatUgx(total - order.deliveryFee)}`],
+          ['Delivery fee', `UGX ${formatUgx(order.deliveryFee)}`]
+        ] as Array<[string, string]>)
+      : []),
     ['Order total', totalText],
     ['Order status', order.status],
     ['Pesapal status', order.pesapal?.status || 'N/A'],

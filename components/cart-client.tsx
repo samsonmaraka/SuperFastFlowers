@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
 import { CartItem, readCart, writeCart } from '@/lib/cart-storage';
 import { getFlavourLabel } from '@/lib/flavours';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon } from '@/lib/addon-message';
-import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getEarliestDeliveryDate, isCupcakeItem } from '@/lib/preparation-days';
+import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getEarliestDeliveryDate, hasBalloonItem, isCupcakeItem } from '@/lib/preparation-days';
 
 const TEMPLATE_PRODUCT_NAME = 'Celebration Bloom Vase';
 
@@ -38,6 +39,7 @@ export function CartClient() {
     () => items.reduce((sum, item) => sum + item.price * item.quantity, 0),
     [items]
   );
+  const deliveryFee = useMemo(() => calculateVendorDeliveryFee(items), [items]);
   const earliestDeliveryDateLabel = useMemo(
     () =>
       formatDeliveryDateLabel(
@@ -47,7 +49,9 @@ export function CartClient() {
             .map((item) => ({
               preparationDays: item.preparationDays ?? DEFAULT_PREPARATION_DAYS,
               isCupcake: isCupcakeItem(item)
-            }))
+            })),
+          new Date(),
+          hasBalloonItem(items)
         )
       ),
     [items]
@@ -119,17 +123,17 @@ export function CartClient() {
           <span>Items subtotal</span>
           <span className="font-semibold text-ink">UGX {formatUgx(total)}</span>
         </div>
-        {/* Delivery fees are now factored into product prices.
-        <div className="mt-2 flex items-center justify-between gap-4">
-          <span>Delivery fee</span>
-          <span className="font-semibold text-ink">Calculated at checkout</span>
-        </div>
-        */}
+        {deliveryFee > 0 ? (
+          <div className="mt-2 flex items-center justify-between gap-4">
+            <span>Delivery fee</span>
+            <span className="font-semibold text-ink">UGX {formatUgx(deliveryFee)}</span>
+          </div>
+        ) : null}
         <p className="mt-2 text-xs text-gray-600">
           The earliest delivery date for this cart is {earliestDeliveryDateLabel}.
         </p>
       </div>
-      <p className="text-lg font-semibold">Total: UGX {formatUgx(total)}</p>
+      <p className="text-lg font-semibold">Total: UGX {formatUgx(total + deliveryFee)}</p>
       <Link href="/checkout" className="inline-block rounded bg-ink px-4 py-2 text-white">
         Continue to checkout
       </Link>
