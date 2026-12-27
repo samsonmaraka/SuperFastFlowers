@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getDateInputValue, getEarliestDeliveryDate, getMaximumDeliveryDate, getMinimumDeliveryDate, isCupcakeItem, isNoDeliveryDate } from '../lib/preparation-days';
+import { getDateInputValue, getEarliestDeliveryDate, getMaximumDeliveryDate, getMinimumDeliveryDate, hasBalloonItem, isCupcakeItem, isNoDeliveryDate, isSunday } from '../lib/preparation-days';
 
 assert.equal(
   getDateInputValue(getMaximumDeliveryDate(new Date('2026-10-02T13:00:00.000Z'))),
@@ -56,5 +56,21 @@ assert.equal(earliest([oneDayCupcake], '2026-12-25T05:00:00.000Z'), '2026-12-27'
 assert.equal(earliest([oneDayCupcake], '2026-12-24T05:00:00.000Z'), '2026-12-24');
 // A three-day item ordered on the 24th lands on the 27th, which is open.
 assert.equal(earliest([{ preparationDays: 3, isCupcake: false }], '2026-12-24T07:00:00.000Z'), '2026-12-27');
+
+// --- No balloons on Sundays ---
+assert.ok(hasBalloonItem([{ name: 'Red Rose Bouquet' }, { name: 'Printed Balloons' }]));
+assert.ok(!hasBalloonItem([{ name: 'Red Rose Bouquet' }, {}]));
+assert.ok(isSunday('2026-12-27'));
+assert.ok(!isSunday('2026-12-26'));
+assert.ok(!isSunday('2026-12-28'));
+const earliestWithBalloons = (preparationDays: number, iso: string) =>
+  getDateInputValue(getEarliestDeliveryDate([{ preparationDays, isCupcake: false }], new Date(iso), true));
+// Friday 8 Jan + 2 days is Sunday 10 Jan: balloons move to Monday, everything else stays.
+assert.equal(earliestWithBalloons(2, '2027-01-08T07:00:00.000Z'), '2027-01-11');
+assert.equal(earliest([twoDayFlowers], '2027-01-08T07:00:00.000Z'), '2027-01-10');
+// Other days are unaffected.
+assert.equal(earliestWithBalloons(2, '2027-01-04T07:00:00.000Z'), '2027-01-06');
+// 25-26 Dec 2026 run straight into a Sunday, so both rules apply in turn.
+assert.equal(earliestWithBalloons(2, '2026-12-23T07:00:00.000Z'), '2026-12-28');
 
 console.log('preparation-days tests passed');

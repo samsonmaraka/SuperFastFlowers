@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { CartItem, readCart } from '@/lib/cart-storage';
 import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
-import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getEarliestPreparedDate, getMaximumDeliveryDate, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isSameDayEligible } from '@/lib/preparation-days';
+import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getEarliestPreparedDate, getMaximumDeliveryDate, hasBalloonItem, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isSameDayEligible } from '@/lib/preparation-days';
 import { getFlavourLabel } from '@/lib/flavours';
 import { buildWhatsAppOrderUrl } from '@/lib/whatsapp-order';
 import { cartItemToGaItem, trackEcommerce } from '@/lib/analytics';
@@ -74,9 +74,11 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
       })),
     [giftItems]
   );
+  // Checks every line, since balloons are usually an add-on.
+  const hasBalloons = useMemo(() => hasBalloonItem(items), [items]);
   const minDeliveryDate = useMemo(
-    () => getDateInputValue(getEarliestDeliveryDate(deliveryDateItems, now)),
-    [deliveryDateItems, now]
+    () => getDateInputValue(getEarliestDeliveryDate(deliveryDateItems, now, hasBalloons)),
+    [deliveryDateItems, hasBalloons, now]
   );
   const minDeliveryDateLabel = useMemo(() => formatDeliveryDateLabel(minDeliveryDate), [minDeliveryDate]);
   const maxDeliveryDate = useMemo(() => getDateInputValue(getMaximumDeliveryDate(now)), [now]);
@@ -85,13 +87,13 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
     !isSameDayEligibleCart &&
     deliveryDateItems.some((item) => item.isCupcake && item.preparationDays > 1) &&
     deliveryDateItems.every((item) => item.isCupcake || item.preparationDays <= 1);
-  // True when 25th/26th December pushed the earliest date back, so the same-day and
+  // True when 25th/26th December, or a Sunday for balloons, pushed the earliest date back, so the same-day and
   // next-day promises below would be wrong.
-  const isHolidayDelayed = useMemo(
+  const isEarliestDateDelayed = useMemo(
     () => minDeliveryDate !== getDateInputValue(getEarliestPreparedDate(deliveryDateItems, now)),
     [deliveryDateItems, minDeliveryDate, now]
   );
-  const sameDayDeliveryWarning = isHolidayDelayed
+  const sameDayDeliveryWarning = isEarliestDateDelayed
     ? ''
     : isSameDayEligibleCart
     ? isBeforeCutoff
@@ -126,7 +128,8 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
     // The delivery calendar watches these and clears a date that no longer fits.
     deliveryDateInput.min = minDeliveryDate;
     deliveryDateInput.max = maxDeliveryDate;
-  }, [maxDeliveryDate, minDeliveryDate]);
+    deliveryDateInput.toggleAttribute('data-no-sundays', hasBalloons);
+  }, [hasBalloons, maxDeliveryDate, minDeliveryDate]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

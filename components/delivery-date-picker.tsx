@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, isNoDeliveryDate } from '@/lib/preparation-days';
+import { BALLOON_SUNDAY_MESSAGE, formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, isNoDeliveryDate, isSunday } from '@/lib/preparation-days';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const NO_DELIVERY_TOOLTIP = 'We do not deliver on 25th and 26th December';
@@ -18,12 +18,14 @@ function monthStart(value: string) {
 // A calendar in place of the browser's date box, which can't mark single days.
 // It writes the chosen date to an input named deliveryDate, so the form, the
 // order API and the WhatsApp order read it exactly as before. Checkout updates
-// that input's min and max as the cart changes; the calendar follows them.
+// that input's min, max and data-no-sundays (balloon orders) as the cart changes;
+// the calendar follows them.
 export function DeliveryDatePicker({ initialMin, initialMax }: { initialMin: string; initialMax: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [min, setMin] = useState(initialMin);
   const [max, setMax] = useState(initialMax);
+  const [noSundays, setNoSundays] = useState(false);
   const [value, setValue] = useState('');
   const [open, setOpen] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(() => monthStart(initialMin));
@@ -35,18 +37,19 @@ export function DeliveryDatePicker({ initialMin, initialMax }: { initialMin: str
     const sync = () => {
       setMin(input.getAttribute('min') || initialMin);
       setMax(input.getAttribute('max') || initialMax);
+      setNoSundays(input.hasAttribute('data-no-sundays'));
     };
     sync();
     const observer = new MutationObserver(sync);
-    observer.observe(input, { attributes: true, attributeFilter: ['min', 'max'] });
+    observer.observe(input, { attributes: true, attributeFilter: ['min', 'max', 'data-no-sundays'] });
     return () => observer.disconnect();
   }, [initialMin, initialMax]);
 
   // Drop a chosen date the cart no longer allows, and open on the earliest month.
   useEffect(() => {
-    if (value && (value < min || value > max || isNoDeliveryDate(value))) setValue('');
+    if (value && (value < min || value > max || isNoDeliveryDate(value) || (noSundays && isSunday(value)))) setValue('');
     setVisibleMonth((current) => (toValue(current) < toValue(monthStart(min)) ? monthStart(min) : current));
-  }, [min, max, value]);
+  }, [min, max, noSundays, value]);
 
   useEffect(() => {
     inputRef.current?.setCustomValidity(value ? '' : 'Please choose a day of delivery.');
@@ -122,13 +125,14 @@ export function DeliveryDatePicker({ initialMin, initialMax }: { initialMin: str
               // Keep the tooltip on screen for days at either edge of the week.
               const column = index % 7;
               const tooltipPosition = column <= 1 ? 'left-0' : column >= 5 ? 'right-0' : 'left-1/2 -translate-x-1/2';
-              if (isNoDeliveryDate(day)) {
+              const blockedReason = isNoDeliveryDate(day) ? NO_DELIVERY_TOOLTIP : noSundays && isSunday(day) ? BALLOON_SUNDAY_MESSAGE : '';
+              if (blockedReason) {
                 return (
                   <span key={day} className="group relative">
                     <button
                       type="button"
                       aria-disabled="true"
-                      aria-label={`${formatDeliveryDateLabel(day)}: ${NO_DELIVERY_TOOLTIP}`}
+                      aria-label={`${formatDeliveryDateLabel(day)}: ${blockedReason}`}
                       onClick={() => setTappedNoDeliveryDay((current) => (current === day ? '' : day))}
                       className="relative flex h-9 w-full cursor-not-allowed items-center justify-center rounded text-sm text-gray-400"
                     >
@@ -139,7 +143,7 @@ export function DeliveryDatePicker({ initialMin, initialMax }: { initialMin: str
                       role="tooltip"
                       className={`pointer-events-none absolute bottom-full ${tooltipPosition} z-40 mb-1 w-max max-w-[12rem] rounded bg-ink px-2 py-1 text-xs text-white shadow group-hover:block ${tappedNoDeliveryDay === day ? 'block' : 'hidden'}`}
                     >
-                      {NO_DELIVERY_TOOLTIP}
+                      {blockedReason}
                     </span>
                   </span>
                 );

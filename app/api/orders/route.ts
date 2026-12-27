@@ -6,7 +6,7 @@ import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
 import { getAddon } from '@/lib/addons-repo';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon, normalizeAddonMessage } from '@/lib/addon-message';
 import { OrderItem, OrderStatus } from '@/lib/types';
-import { NO_DELIVERY_DAYS_MESSAGE, formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, getEarliestDeliveryDate, getProductPreparationDays, isCupcakeItem, isNoDeliveryDate } from '@/lib/preparation-days';
+import { BALLOON_SUNDAY_MESSAGE, NO_DELIVERY_DAYS_MESSAGE, formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, getEarliestDeliveryDate, getProductPreparationDays, hasBalloonItem, isCupcakeItem, isNoDeliveryDate, isSunday } from '@/lib/preparation-days';
 import { getFlavour, resolveProductFlavours } from '@/lib/flavours';
 import { normalizeCustomizationValues, resolveOrderCustomizations } from '@/lib/customization';
 
@@ -181,6 +181,11 @@ export async function POST(req: NextRequest) {
       ...(resolvedCustomizations.customizations.length ? { customizations: resolvedCustomizations.customizations } : {}),
       vendorFulfillmentStatus: 'pending'
     });
+  }
+
+  // Checked here because orderItems carries the catalogue's own names, not the client's.
+  if (isSunday(deliveryDate) && hasBalloonItem(orderItems)) {
+    return NextResponse.json({ error: BALLOON_SUNDAY_MESSAGE }, { status: 400 });
   }
 
   // Delivery is charged per distinct vendor fulfilling the order (UGX 10,000 each).
