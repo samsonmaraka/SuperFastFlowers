@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { DELIVERY_PIN_REQUIRED_MESSAGE } from '@/lib/delivery-fee';
 import { getOrderById, updateOrderPayment } from '@/lib/orders-repo';
 import { buildPesapalMerchantReference, getPesapalSafeDiagnostics, PesapalError, submitPesapalOrder } from '@/lib/pesapal';
 
@@ -30,6 +31,11 @@ export async function POST(req: NextRequest) {
     const order = await getOrderById(orderId);
     console.info('[PESAPAL_CHECKOUT_ORDER_LOOKUP]', { orderId, orderFound: Boolean(order) });
     if (!order) return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+
+    // Orders placed over WhatsApp are saved without a pin; only online payment needs one.
+    if (typeof order.deliveryLatitude !== 'number' || typeof order.deliveryLongitude !== 'number') {
+      return NextResponse.json({ error: DELIVERY_PIN_REQUIRED_MESSAGE }, { status: 400 });
+    }
 
     merchantReference = buildPesapalMerchantReference(order.id);
     const amount = order.totalWithDelivery ?? order.totalAmount ?? 0;

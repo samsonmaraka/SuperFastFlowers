@@ -15,6 +15,7 @@
     "test:categories": "tsx tests/categories-order.test.ts",
     "test:catalogue-csv": "tsx tests/catalogue-csv-schema.test.ts",
     "test:customization": "tsx tests/customization.test.ts",
+    "test:delivery-fee": "tsx tests/delivery-fee.test.ts",
     "test:flavours": "tsx tests/flavours.test.ts",
     "test:preparation-days": "tsx tests/preparation-days.test.ts",
     "test:product-search": "tsx tests/product-search.test.ts",

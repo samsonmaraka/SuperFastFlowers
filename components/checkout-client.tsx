@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { FormEvent, ReactElement, ReactNode, cloneElement, isValidElement, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CartItem, readCart } from '@/lib/cart-storage';
-import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
+import { DELIVERY_PIN_EVENT, DELIVERY_PIN_REQUIRED_MESSAGE, DELIVERY_PIN_SECTION_ID, DeliveryPin, calculateOrderDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
 import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getEarliestPreparedDate, getMaximumDeliveryDate, hasBalloonItem, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isSameDayEligible } from '@/lib/preparation-days';
 import { getFlavourLabel } from '@/lib/flavours';
@@ -20,9 +20,12 @@ type CheckoutResponse = {
 export function CheckoutClient({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitMode, setSubmitMode] = useState<'pesapal' | 'test' | 'whatsapp' | null>(null);
+  const [submitMode, setSubmitMode] = useState<'pesapal' | 'whatsapp' | null>(null);
   const [checkoutError, setCheckoutError] = useState('');
   const [sameDayWarningTarget, setSameDayWarningTarget] = useState<HTMLElement | null>(null);
+  const [deliveryPin, setDeliveryPin] = useState<DeliveryPin | null>(null);
+  const [isPinMissing, setIsPinMissing] = useState(false);
+  const [pinErrorTarget, setPinErrorTarget] = useState<HTMLElement | null>(null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -35,6 +38,16 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
       window.removeEventListener('giftora-cart-updated', syncCart);
       window.removeEventListener('storage', syncCart);
     };
+  }, []);
+
+  useEffect(() => {
+    const syncPin = (event: Event) => {
+      const pin = (event as CustomEvent<DeliveryPin | null>).detail;
+      setDeliveryPin(pin);
+      if (pin) setIsPinMissing(false);
+    };
+    window.addEventListener(DELIVERY_PIN_EVENT, syncPin);
+    return () => window.removeEventListener(DELIVERY_PIN_EVENT, syncPin);
   }, []);
 
   useEffect(() => {
@@ -53,7 +66,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   }, [items]);
 
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.price * item.quantity, 0), [items]);
-  const deliveryFee = useMemo(() => calculateVendorDeliveryFee(items), [items]);
+  const deliveryFee = useMemo(() => calculateOrderDeliveryFee(items, deliveryPin), [items, deliveryPin]);
   const totalWithDelivery = useMemo(() => subtotal + deliveryFee, [subtotal, deliveryFee]);
   // Add-ons ride along with the main gift, so they don't affect preparation time or same-day eligibility.
   const giftItems = useMemo(() => items.filter((item) => !item.isAddon), [items]);
@@ -134,9 +147,18 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-    const requestedMode = submitter?.value === 'test' ? 'test' : submitter?.value === 'whatsapp' ? 'whatsapp' : 'pesapal';
+    const requestedMode = submitter?.value === 'whatsapp' ? 'whatsapp' : 'pesapal';
 
     setCheckoutError('');
+    // WhatsApp stays open without a pin, so a broken map never blocks an order.
+    if (!deliveryPin && requestedMode !== 'whatsapp') {
+      const pinSection = document.getElementById(DELIVERY_PIN_SECTION_ID);
+      setPinErrorTarget(pinSection);
+      setIsPinMissing(true);
+      pinSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    setIsPinMissing(false);
     setIsSubmitting(true);
     setSubmitMode(requestedMode);
 
@@ -177,8 +199,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
         throw new Error(orderJson.error ? 'Please check your checkout details and try again.' : 'Order creation failed. Please try again.');
       }
 
-      const paymentEndpoint = requestedMode === 'test' ? '/api/pesapal/test-success' : '/api/pesapal/checkout';
-      const checkoutResponse = await fetch(paymentEndpoint, {
+      const checkoutResponse = await fetch('/api/pesapal/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId: orderJson.order.id })
@@ -209,6 +230,14 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
             {sameDayDeliveryWarning}
           </p>,
           sameDayWarningTarget
+        )
+      : null;
+
+  const pinErrorElement =
+    isPinMissing && pinErrorTarget
+      ? createPortal(
+          <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{DELIVERY_PIN_REQUIRED_MESSAGE}</p>,
+          pinErrorTarget
         )
       : null;
 
@@ -260,17 +289,6 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
               </button>
               <span className="text-xs text-gray-600">Sends your order details to us on WhatsApp to confirm and pay.</span>
             </div>
-            {/* Test successful payment button disabled for production checkout.
-            <button
-              type="submit"
-              name="paymentMode"
-              value="test"
-              disabled={isSubmitting}
-              className="rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitMode === 'test' ? 'Registering test payment…' : 'Test successful payment'}
-            </button>
-            */}
           </div>
         </>
       )
@@ -333,9 +351,13 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
             <span>Total</span>
             <span>UGX {formatUgx(totalWithDelivery)}</span>
           </div>
+          {!deliveryPin ? (
+            <p className="text-xs text-gray-600">Final delivery fee might change depending on the distance.</p>
+          ) : null}
         </div>
       </section>
       {sameDayDeliveryWarningElement}
+      {pinErrorElement}
       {enhancedChildren}
     </>
   );

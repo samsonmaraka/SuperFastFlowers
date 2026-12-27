@@ -47,6 +47,7 @@ export function buildWhatsAppOrderUrl({ orderId, items, subtotal, deliveryFee, f
     `Subtotal: UGX ${formatUgx(subtotal)}`,
     deliveryFee > 0 ? `Delivery fee: UGX ${formatUgx(deliveryFee)}` : '',
     `Total: UGX ${formatUgx(subtotal + deliveryFee)}`,
+    pinUrl ? '' : 'Final delivery fee might change depending on the distance.',
     '',
     `Recipient: ${field(form, 'recipientName')}`,
     `Recipient phone: ${field(form, 'recipientPhone')}`,
