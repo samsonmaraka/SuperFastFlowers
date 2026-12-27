@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DELIVERY_PIN_EVENT } from '@/lib/delivery-fee';
 
 type SelectedCoords = { lat: number; lng: number };
 
@@ -112,6 +113,11 @@ export function DeliveryPinMap() {
 
     return 'Search for a landmark or address, select a result to drop a pin, then drag the pin or click the exact delivery spot to adjust it.';
   }, [mapUnavailable]);
+
+  // Lets checkout update the delivery fee for the chosen spot.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(DELIVERY_PIN_EVENT, { detail: selectedCoords }));
+  }, [selectedCoords]);
 
   useEffect(() => {
     if (!apiKey) return;

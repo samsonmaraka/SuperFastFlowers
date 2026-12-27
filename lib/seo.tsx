@@ -69,7 +69,7 @@ export function itemListJsonLd(products: Product[]) {
   };
 }
 
-// Delivery is charged per vendor (distance-based) with a flat per-vendor base fee.
+// Delivery is a flat per-vendor base fee, plus a surcharge for distant drop-offs.
 // We advertise that base fee as the representative shipping rate and derive the
 // handling window from the product's preparation days.
 function offerShippingDetails(product: Product) {

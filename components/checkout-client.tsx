@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { FormEvent, ReactElement, ReactNode, cloneElement, isValidElement, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CartItem, readCart } from '@/lib/cart-storage';
-import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
+import { DELIVERY_PIN_EVENT, DeliveryPin, calculateOrderDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
 import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getEarliestPreparedDate, getMaximumDeliveryDate, hasBalloonItem, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isSameDayEligible } from '@/lib/preparation-days';
 import { getFlavourLabel } from '@/lib/flavours';
@@ -23,6 +23,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   const [submitMode, setSubmitMode] = useState<'pesapal' | 'test' | 'whatsapp' | null>(null);
   const [checkoutError, setCheckoutError] = useState('');
   const [sameDayWarningTarget, setSameDayWarningTarget] = useState<HTMLElement | null>(null);
+  const [deliveryPin, setDeliveryPin] = useState<DeliveryPin | null>(null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -35,6 +36,12 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
       window.removeEventListener('giftora-cart-updated', syncCart);
       window.removeEventListener('storage', syncCart);
     };
+  }, []);
+
+  useEffect(() => {
+    const syncPin = (event: Event) => setDeliveryPin((event as CustomEvent<DeliveryPin | null>).detail);
+    window.addEventListener(DELIVERY_PIN_EVENT, syncPin);
+    return () => window.removeEventListener(DELIVERY_PIN_EVENT, syncPin);
   }, []);
 
   useEffect(() => {
@@ -53,7 +60,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   }, [items]);
 
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.price * item.quantity, 0), [items]);
-  const deliveryFee = useMemo(() => calculateVendorDeliveryFee(items), [items]);
+  const deliveryFee = useMemo(() => calculateOrderDeliveryFee(items, deliveryPin), [items, deliveryPin]);
   const totalWithDelivery = useMemo(() => subtotal + deliveryFee, [subtotal, deliveryFee]);
   // Add-ons ride along with the main gift, so they don't affect preparation time or same-day eligibility.
   const giftItems = useMemo(() => items.filter((item) => !item.isAddon), [items]);
@@ -333,6 +340,9 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
             <span>Total</span>
             <span>UGX {formatUgx(totalWithDelivery)}</span>
           </div>
+          {!deliveryPin ? (
+            <p className="text-xs text-gray-600">Final delivery fee might change depending on the distance.</p>
+          ) : null}
         </div>
       </section>
       {sameDayDeliveryWarningElement}

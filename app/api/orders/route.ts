@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createOrder } from '@/lib/orders-repo';
 import { orderSchema } from '@/lib/validators';
 import { getProductByIdOrSlug, listProducts } from '@/lib/products-repo';
-import { calculateVendorDeliveryFee } from '@/lib/delivery-fee';
+import { calculateOrderDeliveryFee } from '@/lib/delivery-fee';
 import { getAddon } from '@/lib/addons-repo';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon, normalizeAddonMessage } from '@/lib/addon-message';
 import { OrderItem, OrderStatus } from '@/lib/types';
@@ -188,9 +188,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: BALLOON_SUNDAY_MESSAGE }, { status: 400 });
   }
 
-  // Delivery is charged per distinct vendor fulfilling the order (UGX 10,000 each).
+  // Recomputed here so the client's fee is never trusted.
   const subtotal = orderItems.reduce((sum, item) => sum + (item.lineTotal || 0), 0);
-  const deliveryFee = calculateVendorDeliveryFee(orderItems);
+  const deliveryFee = calculateOrderDeliveryFee(orderItems, {
+    lat: parsed.data.deliveryLatitude,
+    lng: parsed.data.deliveryLongitude
+  });
   const totalWithDelivery = subtotal + deliveryFee;
 
   const orderPayload = {

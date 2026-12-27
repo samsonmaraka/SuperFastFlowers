@@ -129,6 +129,7 @@ export function CartClient() {
             <span className="font-semibold text-ink">UGX {formatUgx(deliveryFee)}</span>
           </div>
         ) : null}
+        <p className="mt-2 text-xs text-gray-600">Final delivery fee might change depending on the distance.</p>
         <p className="mt-2 text-xs text-gray-600">
           The earliest delivery date for this cart is {earliestDeliveryDateLabel}.
         </p>
