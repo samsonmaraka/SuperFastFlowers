@@ -6,7 +6,8 @@ import { calculateOrderDeliveryFee } from '@/lib/delivery-fee';
 import { getAddon } from '@/lib/addons-repo';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon, normalizeAddonMessage } from '@/lib/addon-message';
 import { OrderItem, OrderStatus } from '@/lib/types';
-import { BALLOON_SUNDAY_MESSAGE, NO_DELIVERY_DAYS_MESSAGE, formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, getEarliestDeliveryDate, getProductPreparationDays, hasBalloonItem, isCupcakeItem, isNoDeliveryDate, isSunday } from '@/lib/preparation-days';
+import { BALLOON_SUNDAY_MESSAGE, NO_DELIVERY_DAYS_MESSAGE, formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, getEarliestDeliveryDate, hasBalloonItem, isNoDeliveryDate, isSunday } from '@/lib/preparation-days';
+import { toDeliveryDateItem } from '@/lib/bakery-pause';
 import { getFlavour, resolveProductFlavours } from '@/lib/flavours';
 import { normalizeCustomizationValues, resolveOrderCustomizations } from '@/lib/customization';
 
@@ -94,10 +95,7 @@ export async function POST(req: NextRequest) {
   const minimumDeliveryDate = getEarliestDeliveryDate(
     giftItems.map((item) => {
       const product = products.find((candidate) => candidate.id === item.productId);
-      return {
-        preparationDays: getProductPreparationDays(product),
-        isCupcake: isCupcakeItem(product ?? { name: item.name })
-      };
+      return toDeliveryDateItem(product ?? { name: item.name });
     })
   );
   const deliveryDate = getDateOnlyAtUtcMidnight(parsed.data.deliveryDate);

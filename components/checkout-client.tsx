@@ -7,7 +7,8 @@ import { createPortal } from 'react-dom';
 import { CartItem, readCart } from '@/lib/cart-storage';
 import { DELIVERY_PIN_EVENT, DELIVERY_PIN_REQUIRED_MESSAGE, DELIVERY_PIN_SECTION_ID, DeliveryPin, calculateOrderDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
-import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getEarliestPreparedDate, getMaximumDeliveryDate, hasBalloonItem, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isCupcakeItem, isSameDayEligible } from '@/lib/preparation-days';
+import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getEarliestPreparedDate, getMaximumDeliveryDate, hasBalloonItem, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isSameDayEligible } from '@/lib/preparation-days';
+import { formatResumeDate, toDeliveryDateItem } from '@/lib/bakery-pause';
 import { getFlavourLabel } from '@/lib/flavours';
 import { buildWhatsAppOrderUrl } from '@/lib/whatsapp-order';
 import { cartItemToGaItem, trackEcommerce } from '@/lib/analytics';
@@ -23,6 +24,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   const [submitMode, setSubmitMode] = useState<'pesapal' | 'whatsapp' | null>(null);
   const [checkoutError, setCheckoutError] = useState('');
   const [sameDayWarningTarget, setSameDayWarningTarget] = useState<HTMLElement | null>(null);
+  const [bakeryNoticeTarget, setBakeryNoticeTarget] = useState<HTMLElement | null>(null);
   const [deliveryPin, setDeliveryPin] = useState<DeliveryPin | null>(null);
   const [isPinMissing, setIsPinMissing] = useState(false);
   const [pinErrorTarget, setPinErrorTarget] = useState<HTMLElement | null>(null);
@@ -81,11 +83,8 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   const isBeforeCutoff = useMemo(() => isBeforeSameDayDeliveryCutoff(now), [now]);
   const deliveryDateItems = useMemo(
     () =>
-      giftItems.map((item) => ({
-        preparationDays: item.preparationDays ?? DEFAULT_PREPARATION_DAYS,
-        isCupcake: isCupcakeItem(item)
-      })),
-    [giftItems]
+      giftItems.map((item) => toDeliveryDateItem(item, now)),
+    [giftItems, now]
   );
   // Checks every line, since balloons are usually an add-on.
   const hasBalloons = useMemo(() => hasBalloonItem(items), [items]);
@@ -100,12 +99,17 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
     !isSameDayEligibleCart &&
     deliveryDateItems.some((item) => item.isCupcake && item.preparationDays > 1) &&
     deliveryDateItems.every((item) => item.isCupcake || item.preparationDays <= 1);
-  // True when 25th/26th December, or a Sunday for balloons, pushed the earliest date back, so the same-day and
+  // True when a bakery pause, 25th/26th December, or a Sunday for balloons, pushed the earliest date back, so the same-day and
   // next-day promises below would be wrong.
   const isEarliestDateDelayed = useMemo(
     () => minDeliveryDate !== getDateInputValue(getEarliestPreparedDate(deliveryDateItems, now)),
     [deliveryDateItems, minDeliveryDate, now]
   );
+  const resumeDate = deliveryDateItems.find((item) => item.notBefore)?.notBefore;
+  // The form only exists once the cart has loaded, so look for the slot then.
+  useEffect(() => {
+    setBakeryNoticeTarget(resumeDate ? document.getElementById('bakery-delivery-notice') : null);
+  }, [resumeDate]);
   const sameDayDeliveryWarning = isEarliestDateDelayed
     ? ''
     : isSameDayEligibleCart
@@ -196,7 +200,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
       }
 
       if (!orderResponse.ok || !orderJson.order?.id) {
-        throw new Error(orderJson.error ? 'Please check your checkout details and try again.' : 'Order creation failed. Please try again.');
+        throw new Error(typeof orderJson.error === 'string' ? orderJson.error : orderJson.error ? 'Please check your checkout details and try again.' : 'Order creation failed. Please try again.');
       }
 
       const checkoutResponse = await fetch('/api/pesapal/checkout', {
@@ -230,6 +234,16 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
             {sameDayDeliveryWarning}
           </p>,
           sameDayWarningTarget
+        )
+      : null;
+
+  const bakeryNoticeElement =
+    resumeDate && bakeryNoticeTarget
+      ? createPortal(
+          <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">
+            Because of high demand, our bakery can deliver from {formatResumeDate(resumeDate)}.
+          </p>,
+          bakeryNoticeTarget
         )
       : null;
 
@@ -357,6 +371,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
         </div>
       </section>
       {sameDayDeliveryWarningElement}
+      {bakeryNoticeElement}
       {pinErrorElement}
       {enhancedChildren}
     </>

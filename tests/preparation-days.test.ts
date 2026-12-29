@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { getDateInputValue, getEarliestDeliveryDate, getMaximumDeliveryDate, getMinimumDeliveryDate, hasBalloonItem, isCupcakeItem, isNoDeliveryDate, isSunday } from '../lib/preparation-days';
+import { formatResumeDate, getBakeryResumeDate, isBakeryItem, toDeliveryDateItem } from '../lib/bakery-pause';
 
 assert.equal(
   getDateInputValue(getMaximumDeliveryDate(new Date('2026-10-02T13:00:00.000Z'))),
@@ -72,5 +73,25 @@ assert.equal(earliest([twoDayFlowers], '2027-01-08T07:00:00.000Z'), '2027-01-10'
 assert.equal(earliestWithBalloons(2, '2027-01-04T07:00:00.000Z'), '2027-01-06');
 // 25-26 Dec 2026 run straight into a Sunday, so both rules apply in turn.
 assert.equal(earliestWithBalloons(2, '2026-12-23T07:00:00.000Z'), '2026-12-28');
+
+// --- Pastry Capital deliveries resume on 8 January 2027 ---
+const cupcakes = { name: 'Blue Rose Birthday Cupcake Box', preparationDays: 2 };
+const flowers = { name: 'Red Rose Bouquet', preparationDays: 2 };
+const earliestFor = (items: Array<{ name: string; preparationDays: number }>, iso: string, balloons = false) =>
+  getDateInputValue(getEarliestDeliveryDate(items.map((item) => toDeliveryDateItem(item, new Date(iso))), new Date(iso), balloons));
+assert.equal(earliestFor([cupcakes], '2026-12-29T04:00:00.000Z'), '2027-01-08');
+assert.equal(earliestFor([flowers], '2026-12-29T04:00:00.000Z'), '2026-12-31', 'flowers are unaffected');
+assert.equal(earliestFor([cupcakes, flowers], '2026-12-29T04:00:00.000Z'), '2027-01-08', 'a mixed order waits');
+// 7 Jan before noon still promises the 8th; after noon normal preparation is later, so the notice ends.
+assert.equal(getBakeryResumeDate(cupcakes, new Date('2027-01-07T08:00:00.000Z')), undefined);
+assert.equal(earliestFor([cupcakes], '2027-01-07T08:00:00.000Z'), '2027-01-08');
+assert.equal(getBakeryResumeDate(cupcakes, new Date('2027-01-07T10:00:00.000Z')), undefined);
+assert.equal(earliestFor([cupcakes], '2027-01-07T10:00:00.000Z'), '2027-01-09');
+assert.equal(getBakeryResumeDate(cupcakes, new Date('2027-01-05T07:00:00.000Z')), '2027-01-08');
+assert.ok(isBakeryItem({ name: 'Celebration Cake', vendorName: 'The Pastry Capital' }));
+assert.ok(isBakeryItem({ name: 'Bear themed baby shower cake', isBakeryItem: true }), 'the cart line remembers');
+assert.ok(!isBakeryItem(flowers));
+assert.equal(formatResumeDate('2027-01-08'), 'Friday 8 January');
+assert.equal(formatResumeDate('2027-01-08', 'short'), '8 Jan');
 
 console.log('preparation-days tests passed');

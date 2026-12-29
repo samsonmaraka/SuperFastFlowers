@@ -6,6 +6,7 @@ import { ProductImage } from '@/components/product-image';
 import { getExpectedProductSlug } from '@/lib/slug';
 import { productRequiresFlavour } from '@/lib/flavours';
 import { isProductCustomizable } from '@/lib/customization';
+import { formatResumeDate, getBakeryResumeDate } from '@/lib/bakery-pause';
 import { Product } from '@/lib/types';
 
 export function ProductCard({ product }: { product: Product }) {
@@ -17,6 +18,8 @@ export function ProductCard({ product }: { product: Product }) {
   const isCustomizable = isProductCustomizable(product);
   const choiceLabel = requiresFlavour ? (isCustomizable ? 'Choose flavour and message' : 'Choose flavour') : 'Personalise';
 
+  const resumeDate = getBakeryResumeDate(product);
+
   return (
     <article data-product-id={product.id} className="relative overflow-hidden rounded-xl border border-blush bg-white shadow-sm transition-shadow hover:shadow-md">
       <div className="relative h-48 w-full">
@@ -26,6 +29,11 @@ export function ProductCard({ product }: { product: Product }) {
           sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           className="object-cover"
         />
+        {resumeDate ? (
+          <span className="absolute bottom-3 left-3 rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">
+            High demand · Delivery from {formatResumeDate(resumeDate, 'short')}
+          </span>
+        ) : null}
       </div>
       <div className="space-y-2 p-4">
         <h3 className="text-lg font-semibold text-ink">{product.name}</h3>

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { buildCartLineId, readCart, writeCart } from '@/lib/cart-storage';
 import { trackEcommerce } from '@/lib/analytics';
+import { isBakeryItem } from '@/lib/bakery-pause';
 import type { FlavourId } from '@/lib/flavours';
 import type { CustomizationValue } from '@/lib/customization';
 import { Product } from '@/lib/types';
@@ -18,6 +19,7 @@ type SendThisGiftButtonProps = {
   blockedReason?: string | null;
   onBlocked?: () => void;
   describedBy?: string;
+  label?: string;
 };
 
 export function SendThisGiftButton({
@@ -26,7 +28,8 @@ export function SendThisGiftButton({
   customizations,
   blockedReason = null,
   onBlocked,
-  describedBy
+  describedBy,
+  label = 'Send this gift'
 }: SendThisGiftButtonProps) {
   const router = useRouter();
   const isBlocked = Boolean(blockedReason);
@@ -55,6 +58,7 @@ export function SendThisGiftButton({
           price: product.price,
           quantity: 1,
           preparationDays: product.preparationDays,
+          isBakeryItem: isBakeryItem(product) || undefined,
           vendorId: product.vendorId
         }
       ]);
@@ -77,10 +81,10 @@ export function SendThisGiftButton({
           : 'bg-pink-700 shadow-lg shadow-pink-700/20 hover:-translate-y-0.5 hover:bg-ink hover:shadow-xl'
       }`}
       type="button"
-      aria-label={isBlocked ? `${blockedReason} before sending ${product.name}` : `Send ${product.name} now`}
+      aria-label={isBlocked ? `${blockedReason} before sending ${product.name}` : `${label}: ${product.name}`}
       title={blockedReason ? `${blockedReason} first` : undefined}
     >
-      Send this gift
+      {label}
     </button>
   );
 }

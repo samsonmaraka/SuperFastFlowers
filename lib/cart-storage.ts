@@ -14,6 +14,8 @@ export type CartItem = {
   quantity: number;
   preparationDays?: number;
   isAddon?: boolean;
+  // Made by The Pastry Capital; see lib/bakery-pause.ts.
+  isBakeryItem?: boolean;
   // Printed on a customizable add-on such as a balloon.
   message?: string;
   // Personalised messages for a customisable product, in field order.
