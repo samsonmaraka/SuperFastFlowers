@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { isBakeryPaused } from '@/lib/bakery-pause';
 import { JsonLd, STORE_DELIVERY_AREAS, STORE_EMAIL, STORE_PHONE, storeJsonLd, storeWhatsAppUrl } from '@/lib/seo';
+
+// The same-day wording depends on today's date and must not be frozen into a static build.
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Contact Us',
@@ -54,7 +58,7 @@ export default function ContactPage() {
                 {STORE_PHONE}
               </a>
             </p>
-            <p className="mt-1 text-sm text-gray-600">Fastest for same-day delivery questions and urgent orders.</p>
+            <p className="mt-1 text-sm text-gray-600">Fastest for {isBakeryPaused() ? '' : 'same-day '}delivery questions and urgent orders.</p>
           </div>
 
           <div className="rounded-xl border border-blush bg-white p-5">
@@ -72,8 +76,8 @@ export default function ContactPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">Delivery areas</h2>
         <p className="text-gray-700">
-          We deliver gifts across the {STORE_DELIVERY_AREAS.join(' and ')} areas in Uganda. Order before 9:00 am
-          (GMT+3) and most gifts can be delivered the same day.
+          We deliver gifts across the {STORE_DELIVERY_AREAS.join(' and ')} areas in Uganda.
+          {isBakeryPaused() ? null : ' Order before 9:00 am (GMT+3) and most gifts can be delivered the same day.'}
         </p>
       </section>
 

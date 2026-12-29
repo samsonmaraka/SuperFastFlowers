@@ -7,7 +7,8 @@ import { formatUgx } from '@/lib/format';
 import { CartItem, readCart, writeCart } from '@/lib/cart-storage';
 import { getFlavourLabel } from '@/lib/flavours';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon } from '@/lib/addon-message';
-import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getEarliestDeliveryDate, hasBalloonItem, isCupcakeItem } from '@/lib/preparation-days';
+import { formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, hasBalloonItem } from '@/lib/preparation-days';
+import { formatResumeDate, getBakeryResumeDate, toDeliveryDateItem } from '@/lib/bakery-pause';
 
 const TEMPLATE_PRODUCT_NAME = 'Celebration Bloom Vase';
 
@@ -46,15 +47,19 @@ export function CartClient() {
         getEarliestDeliveryDate(
           items
             .filter((item) => !item.isAddon)
-            .map((item) => ({
-              preparationDays: item.preparationDays ?? DEFAULT_PREPARATION_DAYS,
-              isCupcake: isCupcakeItem(item)
-            })),
+            .map((item) => toDeliveryDateItem(item)),
           new Date(),
           hasBalloonItem(items)
         )
       ),
     [items]
+  );
+
+  const giftItems = items.filter((item) => !item.isAddon);
+  const resumeDate = giftItems.map((item) => getBakeryResumeDate(item)).find(Boolean);
+  // Only a gift that could arrive sooner on its own is worth a separate order.
+  const hasSoonerGift = giftItems.some(
+    (item) => resumeDate && getDateInputValue(getEarliestDeliveryDate([toDeliveryDateItem(item)])) < resumeDate
   );
 
   const updateQty = (lineId: string, quantity: number) => {
@@ -90,6 +95,9 @@ export function CartClient() {
             </p>
             {item.flavour ? (
               <p className="text-sm font-semibold text-pink-700">{getFlavourLabel(item.flavour)}</p>
+            ) : null}
+            {!item.isAddon && getBakeryResumeDate(item) ? (
+              <p className="text-sm font-medium text-amber-900">Available from {formatResumeDate(getBakeryResumeDate(item)!, 'medium')}</p>
             ) : null}
             {item.message ? <p className="text-sm text-pink-700">Message: “{item.message}”</p> : null}
             {(item.customizations || []).map((entry) => (
@@ -134,6 +142,12 @@ export function CartClient() {
           The earliest delivery date for this cart is {earliestDeliveryDateLabel}.
         </p>
       </div>
+      {resumeDate && hasSoonerGift ? (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          Gifts in one order arrive together, so this order can be delivered from {earliestDeliveryDateLabel}. Need the other
+          gifts sooner? Place a separate order for them.
+        </p>
+      ) : null}
       <p className="text-lg font-semibold">Total: UGX {formatUgx(total + deliveryFee)}</p>
       <Link href="/checkout" className="inline-block rounded bg-ink px-4 py-2 text-white">
         Continue to checkout

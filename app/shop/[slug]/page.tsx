@@ -15,6 +15,7 @@ import { ProductImage } from '@/components/product-image';
 import { TrackViewItem } from '@/components/analytics/track-view-item';
 import { JsonLd, productBreadcrumbJsonLd, productJsonLd, productUrl, STORE_DELIVERY_AREAS } from '@/lib/seo';
 import type { Product } from '@/lib/types';
+import { formatResumeDate, getBakeryResumeDate } from '@/lib/bakery-pause';
 import { DEFAULT_PREPARATION_DAYS, isCupcakeItem } from '@/lib/preparation-days';
 
 export const dynamic = 'force-dynamic';
@@ -84,6 +85,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
   const relatedProducts = await getRelatedProducts(product);
   const addons = await listAddons();
   const flavourSentence = productFlavourSentence(product);
+  const resumeDate = getBakeryResumeDate(product);
 
   const breadcrumbs = [
     { label: 'Home', href: '/' },
@@ -121,7 +123,13 @@ export default async function ProductPage({ params }: { params: { slug: string }
           {flavourSentence ? <p className="text-gray-700">{flavourSentence}</p> : null}
           <p className="text-2xl font-semibold">UGX {formatUgx(product.price)}</p>
           <TrackViewItem id={product.id} name={product.name} price={product.price} category={product.category} />
-          <ProductBuyPanel product={product} />
+          {resumeDate ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="font-semibold">Earliest delivery: {formatResumeDate(resumeDate)}</p>
+              <p className="mt-1">Our bakery is fully booked until then because of high demand. Order today to reserve your date.</p>
+            </div>
+          ) : null}
+          <ProductBuyPanel product={product} sendLabel={resumeDate ? `Order for ${formatResumeDate(resumeDate, 'medium')}` : undefined} />
 
           <GiftAddons addons={addons} />
 
@@ -129,7 +137,9 @@ export default async function ProductPage({ params }: { params: { slug: string }
             <h2 className="text-lg font-semibold text-ink">Delivery information</h2>
             <ul className="mt-3 space-y-2 text-sm text-gray-700">
               <li>We deliver across the {STORE_DELIVERY_AREAS.join(' and ')} areas in Uganda.</li>
-              {product.preparationDays && product.preparationDays > 0 ? (
+              {resumeDate ? (
+                <li>This item can be delivered from {formatResumeDate(resumeDate)}.</li>
+              ) : product.preparationDays && product.preparationDays > 0 ? (
                 <li>
                   This item needs {product.preparationDays} day{product.preparationDays > 1 ? 's' : ''} of preparation before
                   it can be delivered.
@@ -137,7 +147,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
               ) : (
                 <li>Order before 9:00 am (GMT+3) to have this gift delivered the same day.</li>
               )}
-              {isCupcakeItem(product) && (product.preparationDays ?? DEFAULT_PREPARATION_DAYS) > 1 ? (
+              {!resumeDate && isCupcakeItem(product) && (product.preparationDays ?? DEFAULT_PREPARATION_DAYS) > 1 ? (
                 <li>Order before 12:00 noon (GMT+3) to have these cupcakes delivered the next day.</li>
               ) : null}
               <li>Pick your preferred delivery date at checkout and add a note for the recipient.</li>

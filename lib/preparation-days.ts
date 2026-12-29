@@ -92,15 +92,21 @@ export function getNextDeliverableDate(date: Date, hasBalloons = false) {
   return next;
 }
 
-export type DeliveryDateItem = { preparationDays: number; isCupcake: boolean };
+// notBefore (YYYY-MM-DD) is set while the item's vendor is not delivering; see lib/bakery-pause.ts.
+export type DeliveryDateItem = { preparationDays: number; isCupcake: boolean; notBefore?: string };
 
 // The one place the earliest delivery date is worked out. The order API, checkout
 // and cart all call it, so the date picker can never offer a date the server rejects.
 export function getEarliestDeliveryDate(items: DeliveryDateItem[], now = new Date(), hasBalloons = false) {
-  return getNextDeliverableDate(getEarliestPreparedDate(items, now), hasBalloons);
+  let earliest = getEarliestPreparedDate(items, now);
+  for (const item of items) {
+    const notBefore = item.notBefore ? getDateOnlyAtUtcMidnight(item.notBefore) : null;
+    if (notBefore && notBefore > earliest) earliest = notBefore;
+  }
+  return getNextDeliverableDate(earliest, hasBalloons);
 }
 
-// The earliest date the items could be ready, before no-delivery days are skipped.
+// The earliest date the items could be ready, before a vendor's pause or no-delivery days are applied.
 export function getEarliestPreparedDate(items: DeliveryDateItem[], now = new Date()) {
   // Same-day eligibility reads the item's real preparation days: the noon cupcake
   // rule only ever brings a date forward to tomorrow, never to today.

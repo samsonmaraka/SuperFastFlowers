@@ -15,7 +15,7 @@ const HINT_ID = 'flavour-required-hint';
 // buy controls agree on which cart line they are acting on. Changing either
 // re-points the controls at a different line, which is why the stepper resets
 // to "Add to cart".
-export function ProductBuyPanel({ product }: { product: Product }) {
+export function ProductBuyPanel({ product, sendLabel }: { product: Product; sendLabel?: string }) {
   const flavourOptions = resolveProductFlavours(product);
   const requiresFlavour = flavourOptions.length > 0;
   const customFields = useMemo(() => resolveProductCustomFields(product), [product]);
@@ -90,6 +90,7 @@ export function ProductBuyPanel({ product }: { product: Product }) {
           blockedReason={blockedReason}
           onBlocked={onBlocked}
           describedBy={blockedReason ? HINT_ID : undefined}
+          label={sendLabel}
         />
         <div className="sm:pt-0.5">
           <AddToCartButton product={product} flavour={flavour} customizations={customizations} blockedReason={blockedReason} />
