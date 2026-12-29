@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { categoryPath, getSortedGiftCategories } from '@/lib/categories';
+import { isBakeryPaused } from '@/lib/bakery-pause';
 import { JsonLd, STORE_DELIVERY_AREAS, STORE_PHONE, storeJsonLd } from '@/lib/seo';
+
+// The same-day wording depends on today's date and must not be frozen into a static build.
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'About Us',
@@ -38,8 +42,10 @@ export default function AboutPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">Where we deliver</h2>
         <p className="text-gray-700">
-          We currently deliver across the {STORE_DELIVERY_AREAS.join(' and ')} areas in Uganda. Order before 9:00 am
-          (GMT+3) and most gifts can be delivered the same day — perfect for last-minute birthdays and surprises.
+          We currently deliver across the {STORE_DELIVERY_AREAS.join(' and ')} areas in Uganda.
+          {isBakeryPaused()
+            ? null
+            : ' Order before 9:00 am (GMT+3) and most gifts can be delivered the same day — perfect for last-minute birthdays and surprises.'}
         </p>
       </section>
 

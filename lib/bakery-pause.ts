@@ -3,6 +3,7 @@ import {
   getDateInputValue,
   getDateOnlyAtUtcMidnight,
   getEarliestDeliveryDate,
+  getGmtPlus3DateOnlyAtUtcMidnight,
   isCupcakeItem,
   type DeliveryDateItem
 } from '@/lib/preparation-days';
@@ -11,7 +12,7 @@ import {
 // they just can't pick an earlier date. The notices stop by themselves once the
 // date no longer holds an order back. To reuse this, change the date (checkout only
 // accepts dates up to 14 days ahead). To switch it off early, use a past date.
-export const BAKERY_DELIVERIES_RESUME = '2027-01-08';
+export const BAKERY_DELIVERIES_RESUME = '2027-01-07';
 
 type BakeryCandidate = {
   name?: string;
@@ -36,6 +37,12 @@ export function getBakeryResumeDate(item: BakeryCandidate, now = new Date(), res
   return getDateInputValue(usualDate) < resumeDate ? resumeDate : undefined;
 }
 
+// True until the resume date arrives in Kampala. The About and Contact pages use it
+// to hide their general same-day promise, which comes back by itself afterwards.
+export function isBakeryPaused(now = new Date(), resumeDate = BAKERY_DELIVERIES_RESUME) {
+  return getDateInputValue(getGmtPlus3DateOnlyAtUtcMidnight(now)) < resumeDate;
+}
+
 // What the order API, checkout and cart all pass to getEarliestDeliveryDate.
 export function toDeliveryDateItem(item: BakeryCandidate, now = new Date()): DeliveryDateItem {
   return {
@@ -45,7 +52,7 @@ export function toDeliveryDateItem(item: BakeryCandidate, now = new Date()): Del
   };
 }
 
-// "8 Jan", "8 January" or "Friday 8 January".
+// "7 Jan", "7 January" or "Thursday 7 January".
 export function formatResumeDate(value: string, style: 'short' | 'medium' | 'long' = 'long') {
   const date = getDateOnlyAtUtcMidnight(value);
   if (!date) return value;
