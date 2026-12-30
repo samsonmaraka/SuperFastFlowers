@@ -26,6 +26,11 @@ frontend:
             'PESAPAL_CONSUMER_SECRET',
             'PESAPAL_IPN_ID',
 
+            // MTN MoMo sandbox (/momo_test)
+            'MOMO_SUBSCRIPTION_KEY',
+            'MOMO_DISBURSEMENT_SUBSCRIPTION_KEY',
+            'MOMO_DISBURSEMENT_PIN',
+
             // Unfinished payment alerts
             'CRON_SECRET',
             'ABANDONED_CHECKOUT_ALERT_EMAIL',
