@@ -22,6 +22,7 @@
     "test:reference-images": "tsx tests/reference-images.test.ts",
     "test:abandoned-checkout": "tsx tests/abandoned-checkout.test.ts",
     "test:import-lead": "tsx tests/import-lead.test.ts",
+    "test:momo-sandbox": "tsx tests/momo-sandbox.test.ts",
     "test:ranking": "tsx tests/product-ranking.test.ts"
   },
   "dependencies": {
