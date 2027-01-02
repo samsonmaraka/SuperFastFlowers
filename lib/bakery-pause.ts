@@ -3,7 +3,6 @@ import {
   getDateInputValue,
   getDateOnlyAtUtcMidnight,
   getEarliestDeliveryDate,
-  getGmtPlus3DateOnlyAtUtcMidnight,
   isCupcakeItem,
   type DeliveryDateItem
 } from '@/lib/preparation-days';
@@ -14,7 +13,7 @@ import {
 // accepts dates up to 14 days ahead). To switch it off early, use a past date.
 export const BAKERY_DELIVERIES_RESUME = '2027-01-07';
 
-type BakeryCandidate = {
+export type BakeryCandidate = {
   name?: string;
   tags?: string[];
   vendorName?: string;
@@ -23,6 +22,7 @@ type BakeryCandidate = {
   isBakeryItem?: boolean;
 };
 
+// Everything The Pastry Capital makes counts as a cupcake for delivery dates.
 export function isBakeryItem(item: BakeryCandidate) {
   return item.isBakeryItem === true || /pastry\s*capital/i.test(item.vendorName ?? '') || isCupcakeItem(item);
 }
@@ -31,23 +31,17 @@ export function isBakeryItem(item: BakeryCandidate) {
 export function getBakeryResumeDate(item: BakeryCandidate, now = new Date(), resumeDate = BAKERY_DELIVERIES_RESUME) {
   if (!isBakeryItem(item)) return undefined;
   const usualDate = getEarliestDeliveryDate(
-    [{ preparationDays: item.preparationDays ?? DEFAULT_PREPARATION_DAYS, isCupcake: isCupcakeItem(item) }],
+    [{ preparationDays: item.preparationDays ?? DEFAULT_PREPARATION_DAYS, isCupcake: true }],
     now
   );
   return getDateInputValue(usualDate) < resumeDate ? resumeDate : undefined;
 }
 
-// True until the resume date arrives in Kampala. The About and Contact pages use it
-// to hide their general same-day promise, which comes back by itself afterwards.
-export function isBakeryPaused(now = new Date(), resumeDate = BAKERY_DELIVERIES_RESUME) {
-  return getDateInputValue(getGmtPlus3DateOnlyAtUtcMidnight(now)) < resumeDate;
-}
-
-// What the order API, checkout and cart all pass to getEarliestDeliveryDate.
-export function toDeliveryDateItem(item: BakeryCandidate, now = new Date()): DeliveryDateItem {
+// The bakery's part of an item's delivery rules; see lib/delivery-rules.ts for the rest.
+export function toBakeryDeliveryItem(item: BakeryCandidate, now = new Date()): DeliveryDateItem {
   return {
     preparationDays: item.preparationDays ?? DEFAULT_PREPARATION_DAYS,
-    isCupcake: isCupcakeItem(item),
+    isCupcake: isBakeryItem(item),
     notBefore: getBakeryResumeDate(item, now)
   };
 }

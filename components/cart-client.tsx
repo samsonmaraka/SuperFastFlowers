@@ -7,13 +7,21 @@ import { formatUgx } from '@/lib/format';
 import { CartItem, readCart, writeCart } from '@/lib/cart-storage';
 import { getFlavourLabel } from '@/lib/flavours';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon } from '@/lib/addon-message';
-import { formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, hasBalloonItem } from '@/lib/preparation-days';
-import { formatResumeDate, getBakeryResumeDate, toDeliveryDateItem } from '@/lib/bakery-pause';
+import { formatDeliveryDateLabel, getDateInputValue } from '@/lib/preparation-days';
+import { formatResumeDate, getBakeryResumeDate } from '@/lib/bakery-pause';
+import { getOrderDelivery } from '@/lib/delivery-rules';
 
 const TEMPLATE_PRODUCT_NAME = 'Celebration Bloom Vase';
 
 export function CartClient() {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [now, setNow] = useState(() => new Date());
+
+  // Keeps the earliest date right when the noon cut-off passes with the cart open.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const syncFromStorage = () => {
@@ -41,25 +49,13 @@ export function CartClient() {
     [items]
   );
   const deliveryFee = useMemo(() => calculateVendorDeliveryFee(items), [items]);
-  const earliestDeliveryDateLabel = useMemo(
-    () =>
-      formatDeliveryDateLabel(
-        getEarliestDeliveryDate(
-          items
-            .filter((item) => !item.isAddon)
-            .map((item) => toDeliveryDateItem(item)),
-          new Date(),
-          hasBalloonItem(items)
-        )
-      ),
-    [items]
-  );
+  const earliestDeliveryDateLabel = useMemo(() => formatDeliveryDateLabel(getOrderDelivery(items, now).earliest), [items, now]);
 
   const giftItems = items.filter((item) => !item.isAddon);
-  const resumeDate = giftItems.map((item) => getBakeryResumeDate(item)).find(Boolean);
+  const resumeDate = giftItems.map((item) => getBakeryResumeDate(item, now)).find(Boolean);
   // Only a gift that could arrive sooner on its own is worth a separate order.
   const hasSoonerGift = giftItems.some(
-    (item) => resumeDate && getDateInputValue(getEarliestDeliveryDate([toDeliveryDateItem(item)])) < resumeDate
+    (item) => resumeDate && getDateInputValue(getOrderDelivery([item], now).earliest) < resumeDate
   );
 
   const updateQty = (lineId: string, quantity: number) => {
@@ -96,8 +92,8 @@ export function CartClient() {
             {item.flavour ? (
               <p className="text-sm font-semibold text-pink-700">{getFlavourLabel(item.flavour)}</p>
             ) : null}
-            {!item.isAddon && getBakeryResumeDate(item) ? (
-              <p className="text-sm font-medium text-amber-900">Available from {formatResumeDate(getBakeryResumeDate(item)!, 'medium')}</p>
+            {!item.isAddon && getBakeryResumeDate(item, now) ? (
+              <p className="text-sm font-medium text-amber-900">Available from {formatResumeDate(getBakeryResumeDate(item, now)!, 'medium')}</p>
             ) : null}
             {item.message ? <p className="text-sm text-pink-700">Message: “{item.message}”</p> : null}
             {(item.customizations || []).map((entry) => (

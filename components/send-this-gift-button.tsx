@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { buildCartLineId, readCart, writeCart } from '@/lib/cart-storage';
 import { trackEcommerce } from '@/lib/analytics';
 import { isBakeryItem } from '@/lib/bakery-pause';
+import { isFlowerItem } from '@/lib/delivery-rules';
 import type { FlavourId } from '@/lib/flavours';
 import type { CustomizationValue } from '@/lib/customization';
 import { Product } from '@/lib/types';
@@ -59,6 +60,7 @@ export function SendThisGiftButton({
           quantity: 1,
           preparationDays: product.preparationDays,
           isBakeryItem: isBakeryItem(product) || undefined,
+          isFlowerItem: isFlowerItem(product) || undefined,
           vendorId: product.vendorId
         }
       ]);

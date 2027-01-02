@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createOrder } from '@/lib/orders-repo';
 import { orderSchema } from '@/lib/validators';
-import { getProductByIdOrSlug, listProducts } from '@/lib/products-repo';
+import { getProductByIdOrSlug } from '@/lib/products-repo';
 import { calculateOrderDeliveryFee } from '@/lib/delivery-fee';
 import { getAddon } from '@/lib/addons-repo';
 import { CUSTOMIZABLE_ADDON_MAX_QUANTITY, isCustomizableAddon, normalizeAddonMessage } from '@/lib/addon-message';
 import { OrderItem, OrderStatus } from '@/lib/types';
-import { BALLOON_SUNDAY_MESSAGE, NO_DELIVERY_DAYS_MESSAGE, formatDeliveryDateLabel, getDateOnlyAtUtcMidnight, getEarliestDeliveryDate, hasBalloonItem, isNoDeliveryDate, isSunday } from '@/lib/preparation-days';
-import { toDeliveryDateItem } from '@/lib/bakery-pause';
+import { NO_DELIVERY_DAYS_MESSAGE, formatDeliveryDateLabel, getClosedSundayMessage, getDateOnlyAtUtcMidnight, isNoDeliveryDate } from '@/lib/preparation-days';
+import { getOrderDelivery, type DeliveryLine } from '@/lib/delivery-rules';
 import { getFlavour, resolveProductFlavours } from '@/lib/flavours';
 import { normalizeCustomizationValues, resolveOrderCustomizations } from '@/lib/customization';
 
@@ -88,30 +88,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.issues }, { status: 400 });
   }
 
-  const products = await listProducts();
-  // Add-ons ride along with the main gift, so they never extend preparation time or break same-day eligibility.
-  const giftItems = parsed.data.items.filter((item) => !item.isAddon);
-  // Counts boxes, not cart lines: splitting an order across flavours must not move eligibility.
-  const minimumDeliveryDate = getEarliestDeliveryDate(
-    giftItems.map((item) => {
-      const product = products.find((candidate) => candidate.id === item.productId);
-      return toDeliveryDateItem(product ?? { name: item.name });
-    })
-  );
-  const deliveryDate = getDateOnlyAtUtcMidnight(parsed.data.deliveryDate);
-
-  if (!deliveryDate || deliveryDate < minimumDeliveryDate) {
-    return NextResponse.json(
-      { error: `The earliest delivery date for the selected item(s) is ${formatDeliveryDateLabel(minimumDeliveryDate)}.` },
-      { status: 400 }
-    );
-  }
-
-  if (isNoDeliveryDate(deliveryDate)) {
-    return NextResponse.json({ error: NO_DELIVERY_DAYS_MESSAGE }, { status: 400 });
-  }
-
   const orderItems: OrderItem[] = [];
+  // The catalogue's own records, not the client's, decide the delivery date.
+  const deliveryLines: DeliveryLine[] = [];
   for (const item of parsed.data.items) {
     if (item.isAddon) {
       const addon = await getAddon(item.productId);
@@ -123,6 +102,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `Only ${CUSTOMIZABLE_ADDON_MAX_QUANTITY} ${addon.name} can be added per order.` }, { status: 400 });
       }
 
+      deliveryLines.push({ name: addon.name, preparationDays: 0, isAddon: true });
       orderItems.push({
         productId: addon.id,
         quantity: item.quantity,
@@ -165,6 +145,7 @@ export async function POST(req: NextRequest) {
     }
 
     const quantity = item.quantity;
+    deliveryLines.push(product);
     orderItems.push({
       productId: product.id,
       vendorId: product.vendorId,
@@ -181,9 +162,23 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Checked here because orderItems carries the catalogue's own names, not the client's.
-  if (isSunday(deliveryDate) && hasBalloonItem(orderItems)) {
-    return NextResponse.json({ error: BALLOON_SUNDAY_MESSAGE }, { status: 400 });
+  const { earliest, sundayClosure } = getOrderDelivery(deliveryLines);
+  const deliveryDate = getDateOnlyAtUtcMidnight(parsed.data.deliveryDate);
+
+  if (!deliveryDate || deliveryDate < earliest) {
+    return NextResponse.json(
+      { error: `The earliest delivery date for the selected item(s) is ${formatDeliveryDateLabel(earliest)}.` },
+      { status: 400 }
+    );
+  }
+
+  if (isNoDeliveryDate(deliveryDate)) {
+    return NextResponse.json({ error: NO_DELIVERY_DAYS_MESSAGE }, { status: 400 });
+  }
+
+  const closedSundayMessage = getClosedSundayMessage(deliveryDate, sundayClosure);
+  if (closedSundayMessage) {
+    return NextResponse.json({ error: closedSundayMessage }, { status: 400 });
   }
 
   // Recomputed here so the client's fee is never trusted.

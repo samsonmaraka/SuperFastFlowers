@@ -262,6 +262,9 @@ top of it does change — see the next section.
 
 ## The same-day delivery rule — decided
 
+> Superseded in January 2027: there is no same-day delivery any more and `isSameDayEligible` is gone.
+> The current rules are in `lib/delivery-rules.ts` and `lib/preparation-days.ts`.
+
 Splitting a cupcake order across flavours creates extra cart lines, and the old eligibility rule
 was written in terms of lines. **Decision: the rule counts boxes, not lines, with no box limit.**
 An order qualifies for same-day when every gift item in it has a preparation time of one day or
