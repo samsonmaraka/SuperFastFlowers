@@ -6,6 +6,7 @@ import { buildSiteUrl } from '@/lib/site-url';
 import { getExpectedProductSlug } from '@/lib/slug';
 import { DELIVERY_FEE_PER_VENDOR } from '@/lib/delivery-fee';
 import { getProductPreparationDays } from '@/lib/preparation-days';
+import { isFlowerItem } from '@/lib/delivery-rules';
 
 export const STORE_NAME = 'Sendagift UG';
 export const STORE_DESCRIPTION = 'Sendagift UG helps you send a gift in Uganda, including cakes, flowers, cupcakes, hampers, and thoughtful gifts for birthdays, baby showers, congratulations, and special occasions.';
@@ -88,8 +89,9 @@ function offerShippingDetails(product: Product) {
       '@type': 'ShippingDeliveryTime',
       handlingTime: {
         '@type': 'QuantitativeValue',
-        minValue: 0,
-        maxValue: getProductPreparationDays(product),
+        // Never same day; flowers ordered after noon need two days.
+        minValue: 1,
+        maxValue: Math.max(isFlowerItem(product) ? 2 : 1, getProductPreparationDays(product)),
         unitCode: 'DAY'
       },
       transitTime: {

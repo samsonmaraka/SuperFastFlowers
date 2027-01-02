@@ -13,7 +13,7 @@ export const metadata = {
 };
 export default function CheckoutPage() {
   const today = new Date();
-  const minDeliveryDate = getDateInputValue(getNextDeliverableDate(getMinimumDeliveryDate(0, today)));
+  const minDeliveryDate = getDateInputValue(getNextDeliverableDate(getMinimumDeliveryDate(1, today)));
   const maxDeliveryDate = getDateInputValue(getMaximumDeliveryDate(today));
 
   return (
@@ -41,7 +41,7 @@ export default function CheckoutPage() {
             />
             <div className="block space-y-1">
               <span className="text-sm font-medium text-gray-800">Choose day of delivery</span>
-              <span id="same-day-delivery-warning" className="block" />
+              <span id="delivery-cutoff-note" className="block" />
               <div id="bakery-delivery-notice" />
               <DeliveryDatePicker initialMin={minDeliveryDate} initialMax={maxDeliveryDate} />
               <span className="text-xs text-gray-600">Delivery date must be within 14 days. Items that need more preparation automatically move the earliest available date.</span>

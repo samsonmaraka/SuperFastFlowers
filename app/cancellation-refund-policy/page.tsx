@@ -30,7 +30,7 @@ export default function CancellationRefundPolicyPage() {
             the amount paid, including delivery fees.
           </li>
           <li>
-            <strong>Less than 24 hours before delivery, or same-day orders:</strong> your gift may already be in
+            <strong>Less than 24 hours before delivery:</strong> your gift may already be in
             preparation. If preparation has not started, we will refund you in full. If it has started, we will refund
             the amount paid minus the cost of work already done, which we will confirm with you before processing.
           </li>

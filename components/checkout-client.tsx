@@ -7,8 +7,9 @@ import { createPortal } from 'react-dom';
 import { CartItem, readCart } from '@/lib/cart-storage';
 import { DELIVERY_PIN_EVENT, DELIVERY_PIN_REQUIRED_MESSAGE, DELIVERY_PIN_SECTION_ID, DeliveryPin, calculateOrderDeliveryFee } from '@/lib/delivery-fee';
 import { formatUgx } from '@/lib/format';
-import { DEFAULT_PREPARATION_DAYS, formatDeliveryDateLabel, getDateInputValue, getEarliestDeliveryDate, getEarliestPreparedDate, getMaximumDeliveryDate, hasBalloonItem, isBeforeNextDayCupcakeCutoff, isBeforeSameDayDeliveryCutoff, isSameDayEligible } from '@/lib/preparation-days';
-import { formatResumeDate, toDeliveryDateItem } from '@/lib/bakery-pause';
+import { formatDeliveryDateLabel, getDateInputValue, getMaximumDeliveryDate } from '@/lib/preparation-days';
+import { formatResumeDate } from '@/lib/bakery-pause';
+import { getCutoffNote, getOrderDelivery } from '@/lib/delivery-rules';
 import { getFlavourLabel } from '@/lib/flavours';
 import { buildWhatsAppOrderUrl } from '@/lib/whatsapp-order';
 import { cartItemToGaItem, trackEcommerce } from '@/lib/analytics';
@@ -23,7 +24,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitMode, setSubmitMode] = useState<'pesapal' | 'whatsapp' | null>(null);
   const [checkoutError, setCheckoutError] = useState('');
-  const [sameDayWarningTarget, setSameDayWarningTarget] = useState<HTMLElement | null>(null);
+  const [cutoffNoteTarget, setCutoffNoteTarget] = useState<HTMLElement | null>(null);
   const [bakeryNoticeTarget, setBakeryNoticeTarget] = useState<HTMLElement | null>(null);
   const [deliveryPin, setDeliveryPin] = useState<DeliveryPin | null>(null);
   const [isPinMissing, setIsPinMissing] = useState(false);
@@ -53,8 +54,6 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setSameDayWarningTarget(document.getElementById('same-day-delivery-warning'));
-
     const timer = window.setInterval(() => setNow(new Date()), 60 * 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -70,57 +69,19 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.price * item.quantity, 0), [items]);
   const deliveryFee = useMemo(() => calculateOrderDeliveryFee(items, deliveryPin), [items, deliveryPin]);
   const totalWithDelivery = useMemo(() => subtotal + deliveryFee, [subtotal, deliveryFee]);
-  // Add-ons ride along with the main gift, so they don't affect preparation time or same-day eligibility.
-  const giftItems = useMemo(() => items.filter((item) => !item.isAddon), [items]);
-  const maxPreparationDays = useMemo(
-    () => Math.max(0, ...giftItems.map((item) => item.preparationDays ?? DEFAULT_PREPARATION_DAYS)),
-    [giftItems]
-  );
-  const isSameDayEligibleCart = useMemo(
-    () => isSameDayEligible(giftItems.length, maxPreparationDays),
-    [giftItems.length, maxPreparationDays]
-  );
-  const isBeforeCutoff = useMemo(() => isBeforeSameDayDeliveryCutoff(now), [now]);
-  const deliveryDateItems = useMemo(
-    () =>
-      giftItems.map((item) => toDeliveryDateItem(item, now)),
-    [giftItems, now]
-  );
-  // Checks every line, since balloons are usually an add-on.
-  const hasBalloons = useMemo(() => hasBalloonItem(items), [items]);
-  const minDeliveryDate = useMemo(
-    () => getDateInputValue(getEarliestDeliveryDate(deliveryDateItems, now, hasBalloons)),
-    [deliveryDateItems, hasBalloons, now]
-  );
-  const minDeliveryDateLabel = useMemo(() => formatDeliveryDateLabel(minDeliveryDate), [minDeliveryDate]);
+  const delivery = useMemo(() => getOrderDelivery(items, now), [items, now]);
+  const { sundayClosure } = delivery;
+  const minDeliveryDate = getDateInputValue(delivery.earliest);
+  const minDeliveryDateLabel = formatDeliveryDateLabel(minDeliveryDate);
   const maxDeliveryDate = useMemo(() => getDateInputValue(getMaximumDeliveryDate(now)), [now]);
-  // Only shown when the noon rule is what decides the date: every slow item is a cupcake.
-  const hasNextDayCupcakeRule =
-    !isSameDayEligibleCart &&
-    deliveryDateItems.some((item) => item.isCupcake && item.preparationDays > 1) &&
-    deliveryDateItems.every((item) => item.isCupcake || item.preparationDays <= 1);
-  // True when a bakery pause, 25th/26th December, or a Sunday for balloons, pushed the earliest date back, so the same-day and
-  // next-day promises below would be wrong.
-  const isEarliestDateDelayed = useMemo(
-    () => minDeliveryDate !== getDateInputValue(getEarliestPreparedDate(deliveryDateItems, now)),
-    [deliveryDateItems, minDeliveryDate, now]
-  );
-  const resumeDate = deliveryDateItems.find((item) => item.notBefore)?.notBefore;
-  // The form only exists once the cart has loaded, so look for the slot then.
+  const resumeDate = delivery.dateItems.find((item) => item.notBefore)?.notBefore;
+  const cutoffNote = useMemo(() => getCutoffNote(items, now), [items, now]);
+  // The form only exists once the cart has loaded, so look for the slots then.
+  const hasItems = items.length > 0;
   useEffect(() => {
-    setBakeryNoticeTarget(resumeDate ? document.getElementById('bakery-delivery-notice') : null);
-  }, [resumeDate]);
-  const sameDayDeliveryWarning = isEarliestDateDelayed
-    ? ''
-    : isSameDayEligibleCart
-    ? isBeforeCutoff
-      ? 'Order before 9:00 am (GMT+3) to have your items delivered same day.'
-      : 'Earliest date is tomorrow, order by 9:00 am (GMT+3) to have this item delivered same day.'
-    : hasNextDayCupcakeRule
-      ? isBeforeNextDayCupcakeCutoff(now)
-        ? 'Order cupcakes before 12:00 noon (GMT+3) to have them delivered tomorrow.'
-        : 'Cupcakes ordered before 12:00 noon (GMT+3) can be delivered the next day.'
-      : '';
+    setCutoffNoteTarget(hasItems ? document.getElementById('delivery-cutoff-note') : null);
+    setBakeryNoticeTarget(hasItems ? document.getElementById('bakery-delivery-notice') : null);
+  }, [hasItems]);
 
   const serializedItems = useMemo(
     () =>
@@ -145,8 +106,9 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
     // The delivery calendar watches these and clears a date that no longer fits.
     deliveryDateInput.min = minDeliveryDate;
     deliveryDateInput.max = maxDeliveryDate;
-    deliveryDateInput.toggleAttribute('data-no-sundays', hasBalloons);
-  }, [hasBalloons, maxDeliveryDate, minDeliveryDate]);
+    if (sundayClosure) deliveryDateInput.setAttribute('data-sunday-closure', sundayClosure);
+    else deliveryDateInput.removeAttribute('data-sunday-closure');
+  }, [hasItems, maxDeliveryDate, minDeliveryDate, sundayClosure]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -227,13 +189,13 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
     }
   }
 
-  const sameDayDeliveryWarningElement =
-    sameDayDeliveryWarning && sameDayWarningTarget
+  const cutoffNoteElement =
+    cutoffNote && cutoffNoteTarget
       ? createPortal(
           <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">
-            {sameDayDeliveryWarning}
+            {cutoffNote}
           </p>,
-          sameDayWarningTarget
+          cutoffNoteTarget
         )
       : null;
 
@@ -370,7 +332,7 @@ export function CheckoutClient({ children }: { children: ReactNode }) {
           ) : null}
         </div>
       </section>
-      {sameDayDeliveryWarningElement}
+      {cutoffNoteElement}
       {bakeryNoticeElement}
       {pinErrorElement}
       {enhancedChildren}

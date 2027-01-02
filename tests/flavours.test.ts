@@ -11,7 +11,6 @@ import {
   resolveProductFlavours
 } from '../lib/flavours';
 import { buildCartLineId } from '../lib/cart-storage';
-import { isSameDayEligible } from '../lib/preparation-days';
 
 // ---------------------------------------------------------------- registry
 assert.equal(FLAVOUR_IDS.length, 12);
@@ -71,17 +70,6 @@ assert.equal(
   'the same flavour twice merges into one line rather than duplicating'
 );
 assert.notEqual(buildCartLineId('p1', 'vanilla'), buildCartLineId('p2', 'vanilla'));
-
-// ---------------------------------------------------------------- same-day rule
-// Counts boxes, not lines, with no box limit: an order qualifies when every gift
-// item is a one-day item, whatever the quantity or how the lines are split.
-assert.ok(isSameDayEligible(1, 1), 'a single one-day box qualifies');
-assert.ok(isSameDayEligible(2, 1), 'two flavour lines still qualify — this is the case that used to fail');
-assert.ok(isSameDayEligible(9, 1), 'no box limit');
-assert.ok(isSameDayEligible(1, 0), 'zero-day items are easier to fulfil, not harder');
-assert.ok(!isSameDayEligible(1, 2), 'a two-day item never qualifies');
-assert.ok(!isSameDayEligible(2, 2), 'one slow item disqualifies the order, since the rule reads the max');
-assert.ok(!isSameDayEligible(0, 1), 'an order with no gift items never qualifies');
 
 // ---------------------------------------------------------------- SEO copy
 // The flavour names have to exist as readable prose, not only as picker labels.

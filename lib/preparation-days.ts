@@ -15,23 +15,9 @@ export function getRequiredPreparationDays(items: Array<{ productId: string }>, 
   );
 }
 
-// Same-day eligibility counts boxes, not cart lines: an order qualifies when every
-// gift item in it is a one-day item, whatever the quantity or how the lines are
-// split. Expressing it this way means flavour splitting can never move eligibility.
-// Called by both the order API and the checkout client so the two cannot disagree —
-// if they did, the date picker would offer a date the server rejects.
-export function isSameDayEligible(giftItemCount: number, requiredPreparationDays: number) {
-  return giftItemCount > 0 && requiredPreparationDays <= 1;
-}
-
 export function getDateOnlyAtUtcMidnight(value: string) {
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-export function isBeforeSameDayDeliveryCutoff(now = new Date()) {
-  const gmtPlus3Time = new Date(now.getTime() + 3 * 60 * 60 * 1000);
-  return gmtPlus3Time.getUTCHours() < 9;
 }
 
 export function getGmtPlus3DateOnlyAtUtcMidnight(now = new Date()) {
@@ -47,18 +33,19 @@ export function getMinimumDeliveryDate(preparationDays: number, now = new Date()
   return min;
 }
 
-// Cupcakes ordered before noon (GMT+3) can go out the next day, whatever their
-// usual preparation time. After noon they fall back to their normal preparation days.
-export const NEXT_DAY_CUPCAKE_CUTOFF_HOUR = 12;
+// The daily order cut-off, in Kampala time (GMT+3). Before it, cupcakes can go out the
+// next day whatever their usual preparation time, and so can flowers that need no longer
+// than a day. From noon, cupcakes need their usual time and flowers at least two days.
+export const CUTOFF_HOUR = 12;
 
 export function isCupcakeItem(item?: { name?: string; tags?: string[] } | null) {
   if (!item) return false;
   return /cupcake/i.test(item.name ?? '') || (item.tags ?? []).some((tag) => /cupcake/i.test(tag));
 }
 
-export function isBeforeNextDayCupcakeCutoff(now = new Date()) {
+export function isBeforeCutoff(now = new Date()) {
   const gmtPlus3Time = new Date(now.getTime() + 3 * 60 * 60 * 1000);
-  return gmtPlus3Time.getUTCHours() < NEXT_DAY_CUPCAKE_CUTOFF_HOUR;
+  return gmtPlus3Time.getUTCHours() < CUTOFF_HOUR;
 }
 
 // Days we never deliver, every year, as MM-DD: Christmas Day and Boxing Day.
@@ -85,44 +72,54 @@ export function isSunday(date: Date | string) {
   return parsedDate?.getUTCDay() === 0;
 }
 
-// Moves a date forward past any no-delivery days, and past Sundays for balloon orders.
-export function getNextDeliverableDate(date: Date, hasBalloons = false) {
+// Flowers are not delivered on Sundays unless stock is confirmed on the Saturday.
+// To open a Sunday for flowers, add its date here as 'YYYY-MM-DD', for example
+// ['2027-01-10']. Balloons stay closed every Sunday, whatever is listed.
+export const OPEN_FLOWER_SUNDAYS: string[] = [];
+export const FLOWER_SUNDAY_MESSAGE = 'We are not delivering flowers on this Sunday. Please choose another day.';
+
+// Why an order can't go out on Sundays. Balloons win when an order has both.
+export type SundayClosure = 'balloons' | 'flowers';
+
+// The message when this date is a Sunday the order can't be delivered on, otherwise empty.
+export function getClosedSundayMessage(date: Date | string, closure?: SundayClosure, openFlowerSundays = OPEN_FLOWER_SUNDAYS) {
+  if (!closure || !isSunday(date)) return '';
+  if (closure === 'balloons') return BALLOON_SUNDAY_MESSAGE;
+  const value = typeof date === 'string' ? date : getDateInputValue(date);
+  return openFlowerSundays.includes(value) ? '' : FLOWER_SUNDAY_MESSAGE;
+}
+
+// Moves a date forward past any no-delivery days, and past Sundays closed to this order.
+export function getNextDeliverableDate(date: Date, closure?: SundayClosure, openFlowerSundays = OPEN_FLOWER_SUNDAYS) {
   const next = new Date(date.getTime());
-  while (isNoDeliveryDate(next) || (hasBalloons && isSunday(next))) next.setUTCDate(next.getUTCDate() + 1);
+  while (isNoDeliveryDate(next) || getClosedSundayMessage(next, closure, openFlowerSundays)) next.setUTCDate(next.getUTCDate() + 1);
   return next;
 }
 
 // notBefore (YYYY-MM-DD) is set while the item's vendor is not delivering; see lib/bakery-pause.ts.
-export type DeliveryDateItem = { preparationDays: number; isCupcake: boolean; notBefore?: string };
+export type DeliveryDateItem = { preparationDays: number; isCupcake: boolean; isFlower?: boolean; notBefore?: string };
 
-// The one place the earliest delivery date is worked out. The order API, checkout
-// and cart all call it, so the date picker can never offer a date the server rejects.
-export function getEarliestDeliveryDate(items: DeliveryDateItem[], now = new Date(), hasBalloons = false) {
+// Callers with an order should use getOrderDelivery in lib/delivery-rules.ts, which
+// works out the items and the Sunday closure the same way everywhere.
+export function getEarliestDeliveryDate(items: DeliveryDateItem[], now = new Date(), closure?: SundayClosure, openFlowerSundays = OPEN_FLOWER_SUNDAYS) {
   let earliest = getEarliestPreparedDate(items, now);
   for (const item of items) {
     const notBefore = item.notBefore ? getDateOnlyAtUtcMidnight(item.notBefore) : null;
     if (notBefore && notBefore > earliest) earliest = notBefore;
   }
-  return getNextDeliverableDate(earliest, hasBalloons);
+  return getNextDeliverableDate(earliest, closure, openFlowerSundays);
 }
 
-// The earliest date the items could be ready, before a vendor's pause or no-delivery days are applied.
+// The earliest date the items could be ready, before a vendor's pause or closed days
+// are applied. Never today: there is no same-day delivery. The slowest item decides.
 export function getEarliestPreparedDate(items: DeliveryDateItem[], now = new Date()) {
-  // Same-day eligibility reads the item's real preparation days: the noon cupcake
-  // rule only ever brings a date forward to tomorrow, never to today.
-  const requiredPreparationDays = Math.max(0, ...items.map((item) => item.preparationDays));
-  if (isSameDayEligible(items.length, requiredPreparationDays) && isBeforeSameDayDeliveryCutoff(now)) {
-    return getGmtPlus3DateOnlyAtUtcMidnight(now);
-  }
-
-  const beforeCupcakeCutoff = isBeforeNextDayCupcakeCutoff(now);
-  const effectivePreparationDays = Math.max(
-    0,
-    ...items.map((item) =>
-      item.isCupcake && beforeCupcakeCutoff ? Math.min(item.preparationDays, 1) : item.preparationDays
-    )
-  );
-  return getMinimumDeliveryDate(effectivePreparationDays, now);
+  const beforeCutoff = isBeforeCutoff(now);
+  const days = items.map((item) => {
+    if (item.isCupcake) return beforeCutoff ? Math.min(item.preparationDays, 1) : item.preparationDays;
+    if (item.isFlower) return Math.max(item.preparationDays, beforeCutoff ? 1 : 2);
+    return item.preparationDays;
+  });
+  return getMinimumDeliveryDate(Math.max(1, ...days), now);
 }
 
 export function getMaximumDeliveryDate(now = new Date()) {

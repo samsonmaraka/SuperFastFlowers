@@ -15,8 +15,9 @@ import { ProductImage } from '@/components/product-image';
 import { TrackViewItem } from '@/components/analytics/track-view-item';
 import { JsonLd, productBreadcrumbJsonLd, productJsonLd, productUrl, STORE_DELIVERY_AREAS } from '@/lib/seo';
 import type { Product } from '@/lib/types';
-import { formatResumeDate, getBakeryResumeDate } from '@/lib/bakery-pause';
-import { DEFAULT_PREPARATION_DAYS, isCupcakeItem } from '@/lib/preparation-days';
+import { formatResumeDate, getBakeryResumeDate, isBakeryItem } from '@/lib/bakery-pause';
+import { DEFAULT_PREPARATION_DAYS } from '@/lib/preparation-days';
+import { isFlowerItem } from '@/lib/delivery-rules';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -86,6 +87,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
   const addons = await listAddons();
   const flavourSentence = productFlavourSentence(product);
   const resumeDate = getBakeryResumeDate(product);
+  const isFlower = isFlowerItem(product);
 
   const breadcrumbs = [
     { label: 'Home', href: '/' },
@@ -139,17 +141,23 @@ export default async function ProductPage({ params }: { params: { slug: string }
               <li>We deliver across the {STORE_DELIVERY_AREAS.join(' and ')} areas in Uganda.</li>
               {resumeDate ? (
                 <li>This item can be delivered from {formatResumeDate(resumeDate)}.</li>
+              ) : isFlower && (product.preparationDays ?? DEFAULT_PREPARATION_DAYS) <= 1 ? (
+                <li>
+                  Order before 12:00 noon (Kampala time) for delivery the next day. Later orders can be delivered the day after
+                  that.
+                </li>
               ) : product.preparationDays && product.preparationDays > 0 ? (
                 <li>
                   This item needs {product.preparationDays} day{product.preparationDays > 1 ? 's' : ''} of preparation before
                   it can be delivered.
                 </li>
               ) : (
-                <li>Order before 9:00 am (GMT+3) to have this gift delivered the same day.</li>
+                <li>This gift can be delivered from the day after you order.</li>
               )}
-              {!resumeDate && isCupcakeItem(product) && (product.preparationDays ?? DEFAULT_PREPARATION_DAYS) > 1 ? (
-                <li>Order before 12:00 noon (GMT+3) to have these cupcakes delivered the next day.</li>
+              {!resumeDate && isBakeryItem(product) && (product.preparationDays ?? DEFAULT_PREPARATION_DAYS) > 1 ? (
+                <li>Order before 12:00 noon (Kampala time) to have these cupcakes delivered the next day.</li>
               ) : null}
+              {isFlower ? <li>We do not usually deliver flowers on Sundays. The checkout calendar shows the open days.</li> : null}
               <li>Pick your preferred delivery date at checkout and add a note for the recipient.</li>
             </ul>
           </section>

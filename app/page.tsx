@@ -66,10 +66,10 @@ export default async function HomePage({
 
       <header className="mb-4 max-w-3xl">
         <h1 className="text-2xl font-semibold leading-tight text-ink md:text-3xl">
-          Send Gifts in Uganda — Cakes, Flowers, Cupcakes and Hampers Delivered
+          Send Gifts in Uganda — Special Cupcakes and Fresh Flowers Delivered
         </h1>
         <p className="mt-2 text-gray-700">
-          Order cakes, fresh flowers, cupcakes and gift hampers.
+          Order special cupcakes and fresh flowers for someone you love.
         </p>
       </header>
 
@@ -117,8 +117,8 @@ export default async function HomePage({
       <section className="mt-12 max-w-3xl border-t border-blush/80 pt-6">
         <h2 className="text-xl font-semibold text-ink">Gift delivery</h2>
         <p className="mt-3 text-gray-700">
-          Sendagift UG makes it easy to send a gift. Order online and surprise someone with cakes,
-          fresh flowers, cupcakes and gift hampers for birthdays, anniversaries, baby showers, congratulations and every
+          Sendagift UG makes it easy to send a gift. Order online and surprise someone with
+          fresh flowers and cupcakes for birthdays, anniversaries, baby showers, congratulations and every
           special occasion.
         </p>
       </section>
